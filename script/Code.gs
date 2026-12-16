@@ -29,7 +29,7 @@ function doPost(e) {
       const r = ss.getRange(req.range);
       const rows = req.values || [];
       const data = rows.map(x => { const y = x.slice(0, r.getNumColumns()); while (y.length < r.getNumColumns()) y.push(''); return y; });
-      ss.getRange(r.getRow(), r.getColumn(), data.length, r.getNumColumns()).setValues(data);
+      r.getSheet().getRange(r.getRow(), r.getColumn(), data.length, r.getNumColumns()).setValues(data);
       return out({ updatedRange: req.range });
     }
     return out({ error: 'operazione sconosciuta' });
