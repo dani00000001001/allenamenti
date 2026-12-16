@@ -48,7 +48,7 @@ input{font:inherit;font-size:16px;color:inherit;background:rgb(8 16 32/.7);borde
 .step b{font-family:Outfit,sans-serif;font-size:24px;min-width:36px;text-align:center}
 .step input{width:64px;padding:0 4px;text-align:center;font-family:Outfit,sans-serif;font-size:22px;font-weight:600}
 .lbl{font-size:12px;color:var(--mut);display:block}
-#tbox{position:sticky;top:0;z-index:5;margin:-16px -16px 12px}#tbox:empty{margin:0}.timer{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;border-radius:0 0 18px 18px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#tbox{position:sticky;top:0;z-index:5;margin:-16px -16px 12px}#tbox:empty{margin:0}.timer{flex-wrap:wrap;background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;border-radius:0 0 18px 18px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .timer b{font-family:Outfit,sans-serif;font-size:48px;line-height:1}
 .timer.end{background:linear-gradient(135deg,#2563eb,#60a5fa);color:#fff}
 .timer button{background:transparent;color:inherit;border-color:currentColor}
@@ -67,6 +67,15 @@ nav.tabs button.on{background:rgb(59 130 246/.25);color:#bfdbfe}
 .overlay{position:fixed;inset:0;background:rgb(0 0 0/.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
 #status{font-size:13px}
+.chk{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#2563eb;color:#fff;font-size:13px;font-weight:700;margin-left:6px;vertical-align:-4px}
+.set.mini.dn{border-left:3px solid #3b82f6;padding-left:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:34px;font-size:14px;padding:0 12px;background:transparent;color:var(--mut)}
+.seg button.on{background:#2563eb;color:#fff}
+.sw{position:relative;width:52px;height:32px;border-radius:16px;border:0;padding:0;background:#334155;min-height:32px}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:#2563eb}.sw.on::after{left:23px}
+.timer .q{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.timer .q button{min-height:36px;padding:0 10px;font-size:14px}.timer .q button.on{background:#fff;color:#1e3a8a}
 nav.tabs .ic{width:24px;height:24px}@media(max-width:520px){nav.tabs button span{display:none}nav.tabs button{min-height:48px}}.ic{width:20px;height:20px;vertical-align:-4px}button.big .ic{width:22px;height:22px;margin-right:4px}
 .exrow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;margin:6px 0;min-height:52px}
 .exrow small{color:var(--mut)}
@@ -300,8 +309,8 @@ function render(){
 
 function vSetup(app){
   app.innerHTML=`<h1>Collega il foglio</h1><p class="mut">Inserisci una volta sola l’indirizzo dello script del tuo foglio Google e la tua chiave personale. Restano solo su questo telefono.</p>
-  <div class="card"><label class="lbl">Indirizzo dello script (finisce con /exec)</label><input id="sa" value="${esc(cfg.api||'')}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off">
-  <label class="lbl" style="margin-top:12px">Chiave personale</label><input id="sk" type="password" value="${esc(cfg.key||'')}" autocapitalize="off" autocorrect="off">
+  <div class="card"><label class="lbl">Indirizzo dello script (finisce con /exec)</label><input id="sa" value="" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off">
+  <label class="lbl" style="margin-top:12px">Chiave personale</label><input id="sk" type="password" value="" autocapitalize="off" autocorrect="off">
   <button class="big pri" id="ss" style="margin-top:16px">Collega</button><p class="mut" id="status"></p></div>`;
   $('#ss').onclick=()=>{const a=$('#sa').value.trim(),k=$('#sk').value.trim();if(!/^https:\/\/script\.google\.com\//.test(a)||!k){status('Inserisci un indirizzo script.google.com e la chiave.');return}
     cfg.api=a;cfg.key=k;ls.set('cfg',cfg);S.err='';S.ok=false;render();load()}}
@@ -357,8 +366,12 @@ function openEx(id){
     if(!W.order.includes(id))W.order.push(id);
   }
   saveW()}
+function wuPct(vid){const l=lastSession(vid);const fb=l?l.sets.filter(s=>s.tipo==='riscaldamento').map(s=>s.rir):[];return fb.includes('pesante')?-10:(fb.length&&fb.every(x=>x==='leggero')?10:0)}
+function wuSets(ex,vid,wkg){if(isBW(vid))return [];const step=ex.inc>=2.5?2.5:(ex.inc||1),rd=x=>wkg>0?Math.max(step,Math.round(x/step)*step):0;const [p1,r1,p2,r2]=cfg.wu,a=wuPct(vid);
+  const o=[[rd(wkg*(p1+a)/100),r1],[rd(wkg*(p2+a)/100),r2]];if(['squat','stacco_rumeno'].includes(ex.id))o.push([rd(wkg*.7),3]);return o}
 function fillPlan(ex,vid,startN){const p=plan(ex,vid);W.props[ex.id]={aumento:p.aumento,newW:p.newW,vid};
-  p.sets.forEach((s,i)=>W.sets.push({id:'s'+Date.now()+'_'+vid+'_'+(startN+i),slot:ex.id,ex:vid,n:startN+i+1,tipo:s.tipo,peso:s.peso,rip:s.rip,rir:'',pp:s.peso,pr:s.rip,aum:s.aum?1:0,done:false}))}
+  p.sets=p.sets.filter(s=>s.tipo!=='riscaldamento');const wk=(p.sets[0]||{}).peso||0;if(!startN)p.sets=wuSets(ex,vid,wk).map(([w,r])=>({tipo:'riscaldamento',peso:w,rip:r,aum:false,wu:1})).concat(p.sets);
+  p.sets.forEach((s,i)=>W.sets.push({id:'s'+Date.now()+'_'+vid+'_'+(startN+i),slot:ex.id,ex:vid,n:startN+i+1,tipo:s.tipo,peso:s.peso,rip:s.rip,rir:'',pp:s.peso,pr:s.rip,aum:s.aum?1:0,done:false,wu:s.wu?1:0}))}
 function switchVar(ex,vid){W.var[ex.id]=vid;const keep=W.sets.filter(s=>s.slot!==ex.id||s.done);const done=keep.filter(s=>s.slot===ex.id).length;W.sets=keep;fillPlan(ex,vid,done);saveW();render()}
 function saveW(){ls.set('work',W)}
 function setsOf(id){return W.sets.filter(s=>(s.slot||s.ex)===id).sort((a,b)=>a.n-b.n)}
@@ -371,7 +384,7 @@ function vWork(app){
   const curIdx=sets.findIndex(s=>!s.done);
   const regs=S.reg.filter(r=>r.gym===W.gym&&r.ex===ex.id);
   const vid=W.var&&W.var[ex.id]||slug(ex.nome),bw=isBW(vid);
-  const last=lastSession(vid);const wu=warmup(ex,vid,sets);
+  const last=lastSession(vid);
   const warm=last?last.sets.filter(s=>s.tipo==='riscaldamento'):[];const bst=last?bestOf(last.sets):null;
   app.innerHTML=`<div id="tbox"></div>
   <div class="top"><h2>${esc(W.giorno)}</h2><button data-act="end">Termina</button></div>
@@ -380,9 +393,8 @@ function vWork(app){
     <p class="mut" style="margin:4px 0 0">${ex.serie} serie da ${ex.rmin}-${ex.rmax} · recupero ${Math.floor(ex.rec/60)}:${pad(ex.rec%60)}${bw?' · corpo libero':''}${stalled(vid)?' · <b style="color:var(--acc)">stallo</b>':''}</p>
     <div class="reg">${regs.map(r=>`<span>${esc(r.k)} ${esc(r.v)}</span>`).join('')}<button data-act="reg" style="min-height:32px;font-size:14px">${regs.length?'Modifica regolazioni':'+ Aggiungi regolazione'}</button></div>
     ${prop.aumento?`<div class="alert"><b>Oggi prova ${fmt(prop.newW)} kg.</b> L’ultima volta hai chiuso tutte le serie a ${ex.rmax} ripetizioni.</div>`:''}
-    ${wu?`<div class="alert"><b>Riscaldamento consigliato:</b> ${wu.map(w=>fmt(w[0])+' kg × '+w[1]).join(', ')}<br><button data-act="wu" style="margin-top:8px">Aggiungi riscaldamento</button></div>`:''}
     ${last?`<p class="mut">Ultima volta (${daysAgo(last.t)} gg fa): ${warm.length?'riscaldamento '+warm.map(s=>fmt(s.peso)+'×'+s.rip).join(', ')+' · ':''}${bst?'migliore '+fmt(bst.peso)+'×'+bst.rip:''}</p>`:'<p class="mut">Prima volta: imposta il peso con + e −.</p>'}
-    ${sets.map((s,i)=>setRow2(s,i===curIdx,i===curIdx-1||(curIdx<0&&i===sets.length-1))).join('')}
+    ${sets.map((s,i)=>setRow2(s,i===curIdx,openSet?openSet===s.id:i===curIdx)).join('')}
     <div class="row" style="margin-top:12px"><button data-act="add">+ Aggiungi serie</button>${curIdx<0?`<button class="pri" data-act="next">Esercizio successivo</button>`:''}</div>
   </div>
   ${curIdx>=0?`<button class="big pri" data-act="done">Serie fatta</button>`:''}
@@ -396,8 +408,6 @@ function vWork(app){
   app.querySelector('[data-act=end]').onclick=()=>openAsk('Termino l’allenamento e salvo tutto?',[['Sì, termina',async()=>{await endWork();view='home';render()}],['Continua','']]);
   app.querySelector('[data-act=reg]').onclick=()=>openReg(ex);
   $('#vsel').onchange=e=>{const v=e.target.value;if(v==='__new'){e.target.value=vid;newVariant(ex);return}switchVar(ex,v)};
-  const wb=app.querySelector('[data-act=wu]');if(wb)wb.onclick=()=>{const k=wu.length;for(const x of W.sets)if(x.slot===ex.id&&!x.done)x.n+=k;
-    wu.forEach((w,i)=>W.sets.push({id:'s'+Date.now()+'_'+vid+'_w'+i,slot:ex.id,ex:vid,n:i+1,tipo:'riscaldamento',peso:w[0],rip:w[1],rir:'',pp:w[0],pr:w[1],aum:0,done:false,touched:true}));saveW();render()};
   app.querySelector('[data-act=add]').onclick=()=>{const b=sets[sets.length-1]||{peso:0,rip:ex.rmin,tipo:'allenante'};W.sets.push({id:'s'+Date.now()+'_'+vid+'_x',slot:ex.id,ex:vid,n:sets.length+1,tipo:'allenante',peso:b.peso,rip:b.rip,rir:'',pp:b.peso,pr:b.rip,aum:0,done:false});saveW();render()};
   const nx=app.querySelector('[data-act=next]');if(nx)nx.onclick=()=>{const i=exs.findIndex(e=>e.id===ex.id);const n=exs.filter(e=>e.id!==ex.id).find(e=>!(W.sets.filter(s=>(s.slot||s.ex)===e.id).length&&W.sets.filter(s=>(s.slot||s.ex)===e.id).every(s=>s.done)));if(n){openEx(n.id);render();scrollTo(0,0)}else openAsk('Hai finito tutti gli esercizi. Termino l’allenamento?',[['Sì, termina',async()=>{await endWork();view='home';render()}],['Non ancora','']])};
   const dn=app.querySelector('[data-act=done]');if(dn)dn.onclick=()=>setDone(sets[curIdx],ex);
@@ -408,26 +418,32 @@ function vWork(app){
     if(a==='pp')s.peso=+(s.peso+(ex.inc>=2?1:0.5)).toFixed(2);
     if(a==='pinc')s.peso=+(s.peso+ex.inc).toFixed(2);
     if(a==='rm')s.rip=Math.max(0,s.rip-1);if(a==='rp')s.rip++;
-    if(a==='tipo')s.tipo=s.tipo==='riscaldamento'?'allenante':'riscaldamento';
-    if(a==='rir'){s.rir=el.dataset.v;if(s.rir==='3+'&&s.tipo!=='riscaldamento'){changed(s);saveW();render();openAsk('Ti restavano 3 o più ripetizioni: era una serie di riscaldamento?',[['Sì, riscaldamento',()=>{s.tipo='riscaldamento';changed(s);saveW();render()}],['No, allenante','']]);return}}
+    if(a==='tipoR'||a==='tipoA'){const nt=a==='tipoR'?'riscaldamento':'allenante';if(s.tipo!==nt){s.tipo=nt;s.rir='';s.wu=0}}
+    if(a==='rir'){s.rir=s.rir===el.dataset.v?'':el.dataset.v;if(s.rir==='3+'&&s.tipo!=='riscaldamento'){changed(s);saveW();render();openAsk('Ti restavano 3 o più ripetizioni: era una serie di riscaldamento?',[['Sì, riscaldamento',()=>{s.tipo='riscaldamento';changed(s);saveW();render()}],['No, allenante','']]);return}}
     if(a==='pm'||a==='pp'){carry(s)}
     changed(s);saveW();render()});
-  app.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{openSet=el.dataset.open;render()});
+  app.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>{const id=el.dataset.open;const cur=sets[curIdx];openSet=(openSet===id||(!openSet&&cur&&cur.id===id))?'__none':id;if(cur&&openSet===cur.id)openSet=null;render()});
   app.querySelectorAll('input[data-w]').forEach(inp=>inp.onchange=()=>{const s=W.sets.find(x=>x.id===inp.dataset.w);s.peso=num(inp.value);s.touched=true;carry(s);changed(s);saveW();render()});
 }
 let openSet=null;
-function setRow2(s,cur,recent){
-  if(!cur&&!recent&&openSet!==s.id)return `<div class="set mini" data-open="${s.id}"><span><b>Serie ${s.n}${s.done?' ✓':''}</b> <span class="mut">${s.tipo==='riscaldamento'?'riscaldamento':''}</span></span><span>${fmt(s.peso)} kg × ${s.rip}${s.done&&s.rir!==''?' <span class="mut">· '+(s.rir==='0'?'cedimento':esc(s.rir)+' in canna')+'</span>':''}</span></div>`;
+function setRow2(s,cur,open){
+  const chk=s.done?'<span class="chk">✓</span>':'';
+  const rl=s.tipo==='riscaldamento'?{leggero:'leggero',giusto:'giusto',pesante:'troppo pesante'}[s.rir]:(s.rir==='0'?'cedimento':s.rir?esc(s.rir)+' in canna':'');
+  if(!open)return `<div class="set mini ${s.done?'dn':''} ${cur?'cur':''}" data-open="${s.id}"><span><b>Serie ${s.n}</b>${chk} <span class="mut">${s.tipo==='riscaldamento'?'riscaldamento':''}</span></span><span>${fmt(s.peso)} kg × ${s.rip}${s.done&&rl?' <span class="mut">· '+rl+'</span>':''}</span></div>`;
   return `<div class="set ${cur?'cur':''}">
-   <div class="row sp"><b>Serie ${s.n}${s.done?' ✓':''}</b><button data-s="${s.id}" data-a="tipo" class="tag ${s.tipo==='riscaldamento'?'w':''}" style="min-height:32px">${s.tipo==='riscaldamento'?'Riscaldamento':'Allenante'}</button></div>
+   <div class="row sp"><b data-open="${s.id}" style="cursor:pointer">Serie ${s.n}${chk}</b><div class="seg" role="group" aria-label="Tipo di serie"><button data-s="${s.id}" data-a="tipoR" class="${s.tipo==='riscaldamento'?'on':''}">Riscaldamento</button><button data-s="${s.id}" data-a="tipoA" class="${s.tipo!=='riscaldamento'?'on':''}">Allenante</button></div></div>
    <div class="row" style="margin-top:8px;gap:16px">
     <div><span class="lbl">${isBW(s.ex)?'Zavorra kg':'Peso kg'}</span><div class="step"><button data-s="${s.id}" data-a="pm" aria-label="meno peso">−</button><input inputmode="decimal" data-w="${s.id}" value="${fmt(s.peso)}" aria-label="peso"><button data-s="${s.id}" data-a="pp" aria-label="più peso">+</button></div></div>
     <div><span class="lbl">Ripetizioni</span><div class="step"><button data-s="${s.id}" data-a="rm" aria-label="meno ripetizioni">−</button><b>${s.rip}</b><button data-s="${s.id}" data-a="rp" aria-label="più ripetizioni">+</button></div></div>
    </div>
    ${s.aum&&!s.done?`<p class="mut" style="margin:6px 0 0">Proposta: ${fmt(s.pp)} kg × ${s.pr} (aumento)</p>`:''}
-   ${s.done?`<div style="margin-top:8px"><span class="lbl">Ripetizioni che ti restavano</span><div class="chips">${['0','1','2','3+'].map(v=>`<button data-s="${s.id}" data-a="rir" data-v="${v}" class="${s.rir===v?'on':''}">${v==='0'?'Cedimento':v}</button>`).join('')}</div></div>`:''}
+   ${s.done?`<div style="margin-top:8px">${qChips(s)}</div>`:''}
   </div>`}
-function carry(s){const ss=setsOf(s.slot||s.ex);for(const x of ss){if(x.n<=s.n||x.done||x.touched)continue;if(x.tipo===s.tipo||(!x.pp&&s.tipo==='allenante'))x.peso=s.peso}}
+function qChips(s){
+  if(s.tipo==='riscaldamento')return `<span class="lbl">Com’era il riscaldamento?</span><div class="chips">${[['leggero','Leggero'],['giusto','Giusto'],['pesante','Troppo pesante']].map(([v,l])=>`<button data-s="${s.id}" data-a="rir" data-v="${v}" class="${s.rir===v?'on':''}">${l}</button>`).join('')}</div>`;
+  return `<span class="lbl">Ripetizioni che ti restavano (facoltativo)</span><div class="chips">${['0','1','2','3+'].map(v=>`<button data-s="${s.id}" data-a="rir" data-v="${v}" class="${s.rir===v?'on':''}">${v==='0'?'Cedimento':v}</button>`).join('')}</div>`}
+function carry(s){const ss0=setsOf(s.slot||s.ex),fw=ss0.find(x=>x.tipo!=='riscaldamento');if(fw===s){const ex=exById(s.slot),ws=wuSets(ex,s.ex,s.peso);ss0.filter(x=>x.wu&&!x.done&&!x.touched).forEach((x,i)=>{if(ws[i]){x.peso=ws[i][0];x.pp=ws[i][0]}})}
+  const ss=ss0;for(const x of ss){if(x.n<=s.n||x.done||x.touched||x.wu)continue;if(x.tipo===s.tipo||(!x.pp&&s.tipo==='allenante'))x.peso=s.peso}}
 function warmup(ex,vid,sets){
   if(isBW(vid)||sets.some(s=>s.done||s.tipo==='riscaldamento'))return null;
   const w=sets.find(s=>s.tipo!=='riscaldamento');if(!w||!(w.peso>0))return null;
@@ -451,8 +467,11 @@ function setDone(s,ex){
   s.done=true;s.doneAt=Date.now();carry(s);
   // carica le serie precedenti già concluse
   for(const x of W.sets)if(x.done&&!x.uploaded&&x!==s)uploadSet(x);
-  startTimer(ex.rec);openSet=null;
+  W.lastSet=s.id;startTimer(ex.rec);openSet=null;
   saveW();render();const c=document.querySelector('.set.cur')||document.querySelector('[data-act=add]');if(c)c.scrollIntoView({block:'center'})}
+function bindQ(root){root.querySelectorAll('[data-a=rir]').forEach(el=>el.onclick=()=>{const s=W.sets.find(x=>x.id===el.dataset.s);if(!s)return;s.rir=s.rir===el.dataset.v?'':el.dataset.v;changed(s);saveW();
+  if(s.rir==='3+'&&s.tipo!=='riscaldamento'){openAsk('Ti restavano 3 o più ripetizioni: era una serie di riscaldamento?',[['Sì, riscaldamento',()=>{s.tipo='riscaldamento';s.rir='';changed(s);saveW();render()}],['No, allenante','']])}
+  root.querySelectorAll('[data-a=rir]').forEach(x=>x.classList.toggle('on',x.dataset.v===s.rir&&x.dataset.s===s.id));if(view==='work'){const q=document.querySelector('#tbox .q');}})}
 function uploadSet(x){x.uploaded=true;enqueue({op:'append',sheet:'Serie',key:x.id,rows:[serieRow(x)]})}
 // quando la riga arriva, eventuali modifiche successive aggiornano quella riga
 async function endWork(){
@@ -481,15 +500,19 @@ function startTimer(sec){
   W.timer={end:Date.now()+sec*1000,sec,beeped:false};saveW();
   if(cfg.sc){const a=document.createElement('a');a.href='shortcuts://run-shortcut?name='+encodeURIComponent(cfg.scName||'Recupero')+'&input=text&text='+sec;location.href=a.href}
   clearInterval(tick);tick=setInterval(drawTimer,250)}
-function stopTimer(){clearInterval(tick);tick=null;if(W){W.timer=null;saveW()}const b=$('#tbox');if(b)b.innerHTML=''}
+function stopTimer(){clearInterval(tick);tick=null;if(W){W.timer=null;saveW()}const b=$('#tbox');if(b){b.innerHTML='';b.dataset.tid=''}}
 function drawTimer(){
   const b=$('#tbox');if(!W||!W.timer){if(b)b.innerHTML='';return}
   if(!tick)tick=setInterval(drawTimer,250);
   const left=Math.round((W.timer.end-Date.now())/1000);
   if(left<=0){if(!W.timer.beeped)beep();stopTimer();return}
   if(!b)return;
-  const a=Math.abs(left);
-  b.innerHTML=`<div class="timer ${left<=0?'end':''}"><div><span style="font-size:13px;opacity:.8">${left>0?'Recupero':'Recupero finito, vai!'}</span><br><b>${left<0?'+':''}${Math.floor(a/60)}:${pad(a%60)}</b></div><div class="row"><button id="t30">+30 s</button><button id="tx">Chiudi</button></div></div>`;
+  const a=Math.abs(left),txt=Math.floor(a/60)+':'+pad(a%60);
+  if(b.dataset.tid===String(W.timer.end)&&$('#tt')){$('#tt').textContent=txt;return}
+  b.dataset.tid=String(W.timer.end);
+  const ls_=W.sets.find(x=>x.id===W.lastSet);
+  b.innerHTML=`<div class="timer"><div><span style="font-size:13px;opacity:.8">Recupero</span><br><b id="tt">${txt}</b></div><div class="row"><button id="t30">+30 s</button><button id="tx">Chiudi</button></div>${ls_?`<div class="q" style="width:100%"><div style="width:100%">${qChips(ls_).replace('class="lbl"','class="lbl" style="color:#dbeafe"')}</div></div>`:''}</div>`;
+  bindQ(b);
   $('#t30').onclick=()=>{W.timer.end+=30000;W.timer.beeped=false;saveW();drawTimer()};
   $('#tx').onclick=stopTimer}
 
@@ -577,17 +600,17 @@ function vSet(app){
   app.innerHTML=`<h1>Impostazioni</h1>
   <div class="card"><h3>Palestra</h3><p class="mut">Le regolazioni delle macchine sono salvate per palestra.</p><input id="gym" value="${esc(cfg.gym)}"></div>
   <div class="card"><h3>Timer dell’iPhone</h3><p class="mut">Quando tocchi “Serie fatta” l’app avvia il comando rapido, che fa partire il timer dell’Orologio. Suona anche col Non disturbare.</p>
-   <div class="row sp"><span>Usa il comando rapido</span><button id="sc" class="${cfg.sc?'on':''}">${cfg.sc?'Attivo':'Spento'}</button></div>
+   <div class="row sp"><span>Usa il comando rapido</span><button id="sc" class="sw ${cfg.sc?'on':''}" role="switch" aria-checked="${cfg.sc?'true':'false'}" aria-label="Usa il comando rapido"></button></div>
    <label class="lbl" style="margin-top:10px">Nome del comando rapido</label><input id="scn" value="${esc(cfg.scName)}">
    <details style="margin-top:12px"><summary>Come crearlo (una volta sola)</summary><ol><li>Apri l’app Comandi e tocca +.</li><li>Aggiungi l’azione “Avvia timer”.</li><li>Tocca la durata, scegli “Input comando rapido” e imposta l’unità su secondi.</li><li>Nelle impostazioni del comando (icona i) attiva “Riceve input” con tipo Testo.</li><li>Chiamalo esattamente “Recupero” e salva.</li></ol></details>
    <button id="sct" style="margin-top:8px">Prova timer di 10 secondi</button></div>
   <div class="card"><h3>Riscaldamento consigliato</h3><p class="mut">Percentuali del peso allenante previsto. Su squat e stacco si aggiunge una serie al 70% × 3.</p>
    <div class="row" style="flex-wrap:nowrap">${['1ª serie %','rip','2ª serie %','rip'].map((l,i)=>`<label style="flex:1"><span class="lbl">${l}</span><input inputmode="numeric" data-wu="${i}" value="${cfg.wu[i]}"></label>`).join('')}</div></div>
   <div class="card"><h3>Scheda</h3><p class="mut">La scheda si legge dal foglio Google, tab Esercizi: lì puoi cambiare esercizi, serie, ripetizioni, recupero e varianti (colonna M, separate da ;). Poi tocca “Ricarica dati dal foglio”.</p></div>
-  <div class="card"><h3>Collegamento al foglio</h3><label class="lbl">Indirizzo dello script</label><input id="sa2" value="${esc(cfg.api||'')}" autocapitalize="off"><label class="lbl" style="margin-top:10px">Chiave personale</label><input id="sk2" type="password" value="${esc(cfg.key||'')}" autocapitalize="off"></div>
+  <div class="card"><h3>Collegamento al foglio</h3><p class="mut">Script: https://script.google.com/…••••••<br>Chiave: ••••••••</p><button id="relink">Ricollega</button></div>
   <div class="card"><h3>Dati</h3><p><a href="${SHEET_URL}">Apri il foglio Google</a></p><button id="rl">Ricarica dati dal foglio</button> <span class="mut" id="status">${queue.length?'In attesa di salvataggio: '+queue.length:'Tutto salvato'}</span></div>`;
   app.querySelectorAll('[data-wu]').forEach(i=>i.onchange=()=>{cfg.wu[+i.dataset.wu]=num(i.value)||cfg.wu[+i.dataset.wu];ls.set('cfg',cfg)});
-  $('#sa2').onchange=e=>{cfg.api=e.target.value.trim();ls.set('cfg',cfg)};$('#sk2').onchange=e=>{cfg.key=e.target.value.trim();ls.set('cfg',cfg)};
+  $('#relink').onclick=()=>openAsk('Vuoi scollegare l’app? Dovrai reinserire indirizzo dello script e chiave.',[['Sì, ricollega',()=>{cfg.api='';cfg.key='';ls.set('cfg',cfg);render()}],['Annulla','']]);
   $('#gym').onchange=e=>{cfg.gym=e.target.value.trim()||'Palestra principale';ls.set('cfg',cfg)};
   $('#scn').onchange=e=>{cfg.scName=e.target.value.trim()||'Recupero';ls.set('cfg',cfg)};
   $('#sc').onclick=()=>{cfg.sc=!cfg.sc;ls.set('cfg',cfg);render()};
