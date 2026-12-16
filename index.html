@@ -156,7 +156,13 @@ async function doFlush(){
         const r=rowFrom(p); if(job.key&&r)setRow(job.key,r)}
       else{const p=await call('update_values',{range:job.range,values:job.rows})}
       queue.splice(queue.indexOf(job),1);ls.set('queue',queue)
-    }catch(e){status('Non salvato, riprovo appena c’è rete');break}
+    }catch(e){
+      const net=e instanceof TypeError||/fetch|network|load failed/i.test(String(e&&e.message));
+      if(net){status('Nessuna connessione: riprovo tra poco ('+queue.length+' in attesa)');break}
+      job.fails=(job.fails||0)+1;job.err=String(e&&e.message||e);
+      if(job.fails>=3){queue.splice(queue.indexOf(job),1);const f=ls.get('failed',[]);f.push(job);ls.set('failed',f);status('Un salvataggio è stato rifiutato dal foglio: '+job.err)}
+      else status('Salvataggio rifiutato dal foglio ('+job.fails+'/3): '+job.err);
+      ls.set('queue',queue);continue}
   }
   if(queue.length&&queue.length<q.length)return doFlush();
   if(!queue.length)status('Salvato sul foglio')
@@ -466,7 +472,7 @@ function serieRow(s){const ex=exById(s.slot||s.ex);const prev=W.sets.filter(x=>x
 function setDone(s,ex){
   s.done=true;s.doneAt=Date.now();carry(s);
   // carica le serie precedenti già concluse
-  for(const x of W.sets)if(x.done&&!x.uploaded&&x!==s)uploadSet(x);
+  uploadSet(s);for(const x of W.sets)if(x.done&&!x.uploaded)uploadSet(x);
   W.lastSet=s.id;startTimer(ex.rec);openSet=null;
   saveW();render();const c=document.querySelector('.set.cur')||document.querySelector('[data-act=add]');if(c)c.scrollIntoView({block:'center'})}
 function bindQ(root){root.querySelectorAll('[data-a=rir]').forEach(el=>el.onclick=()=>{const s=W.sets.find(x=>x.id===el.dataset.s);if(!s)return;s.rir=s.rir===el.dataset.v?'':el.dataset.v;changed(s);saveW();
@@ -608,8 +614,11 @@ function vSet(app){
    <div class="row" style="flex-wrap:nowrap">${['1ª serie %','rip','2ª serie %','rip'].map((l,i)=>`<label style="flex:1"><span class="lbl">${l}</span><input inputmode="numeric" data-wu="${i}" value="${cfg.wu[i]}"></label>`).join('')}</div></div>
   <div class="card"><h3>Scheda</h3><p class="mut">La scheda si legge dal foglio Google, tab Esercizi: lì puoi cambiare esercizi, serie, ripetizioni, recupero e varianti (colonna M, separate da ;). Poi tocca “Ricarica dati dal foglio”.</p></div>
   <div class="card"><h3>Collegamento al foglio</h3><p class="mut">Script: https://script.google.com/…••••••<br>Chiave: ••••••••</p><button id="relink">Ricollega</button></div>
-  <div class="card"><h3>Dati</h3><p><a href="${SHEET_URL}">Apri il foglio Google</a></p><button id="rl">Ricarica dati dal foglio</button> <span class="mut" id="status">${queue.length?'In attesa di salvataggio: '+queue.length:'Tutto salvato'}</span></div>`;
+  <div class="card"><h3>Dati</h3><p><a href="${SHEET_URL}">Apri il foglio Google</a></p>
+   ${queue.length?`<p class="mut">${queue.length} dati sul telefono non ancora salvati nel foglio${queue[0].err?': ultimo errore “'+esc(queue[0].err)+'”':''}.</p><button id="discard" style="margin-bottom:10px">Scarta dati in attesa</button>`:''}
+   ${ls.get('failed',[]).length?`<p class="mut">${ls.get('failed',[]).length} salvataggi rifiutati e messi da parte (ultimo errore: “${esc(ls.get('failed',[]).slice(-1)[0].err||'')}”).</p>`:''}<button id="rl">Ricarica dati dal foglio</button> <span class="mut" id="status">${queue.length?'In attesa di salvataggio: '+queue.length:'Tutto salvato'}</span></div>`;
   app.querySelectorAll('[data-wu]').forEach(i=>i.onchange=()=>{cfg.wu[+i.dataset.wu]=num(i.value)||cfg.wu[+i.dataset.wu];ls.set('cfg',cfg)});
+  const dc=$('#discard');if(dc)dc.onclick=()=>openAsk('Scarto i '+queue.length+' dati non ancora salvati? Non arriveranno mai nel foglio.',[['Sì, scarta',()=>{queue.length=0;ls.set('queue',queue);ls.set('failed',[]);render()}],['Annulla','']]);
   $('#relink').onclick=()=>openAsk('Vuoi scollegare l’app? Dovrai reinserire indirizzo dello script e chiave.',[['Sì, ricollega',()=>{cfg.api='';cfg.key='';ls.set('cfg',cfg);render()}],['Annulla','']]);
   $('#gym').onchange=e=>{cfg.gym=e.target.value.trim()||'Palestra principale';ls.set('cfg',cfg)};
   $('#scn').onchange=e=>{cfg.scName=e.target.value.trim()||'Recupero';ls.set('cfg',cfg)};
