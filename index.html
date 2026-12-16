@@ -235,7 +235,7 @@ function recovery(){
         const f=1-(Date.now()-o.t)/36e5/h;
         if(f>res[m].f)res[m].f=Math.min(1,f);
         if(k===1&&(!res[m].last||o.t>res[m].last))res[m].last=o.t}}}
-  for(const d of S.doms){if(!MUS[d.m]||!(d.i>0)||!d.t)continue;const f=1-(Date.now()-d.t)/36e5/(d.i*24);
+  for(const d of S.doms){if(!MUS[d.m]||!(d.i>0)||!d.t)continue;const f=[0,.35,.65,1][Math.min(3,d.i)]*Math.max(0,1-(Date.now()-d.t)/36e5/(d.i*24));
     if(!res[d.m].doms||d.t>res[d.m].doms.t)res[d.m].doms=d;
     if(f>res[d.m].f)res[d.m].f=Math.min(1,f)}
   return res}
@@ -627,6 +627,7 @@ function vSet(app){
   $('#rl').onclick=()=>{status('Ricarico…');flush().then(load)}}
 
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;render();scrollTo(0,0)});
+setInterval(()=>{if(view==='home'&&S.ok&&!$('#ov').innerHTML){const y=scrollY;render();scrollTo(0,y)}},300000);
 if(W&&W.timer)tick=setInterval(drawTimer,250);
 setInterval(()=>{if(queue.length)flush()},30000);
 render();load();
