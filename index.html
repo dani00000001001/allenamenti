@@ -319,7 +319,7 @@ function vHome(app){
    ${recentD.length?recentD.map(d=>`<div class="set"><div class="row sp"><span><b>${esc(MUS[d.m][0])}</b> <span class="mut">${esc(when(d.t))}</span></span></div><div class="chips" style="margin-top:6px">${[1,2,3].map(i=>`<button data-dk="${S.doms.indexOf(d)}" data-di="${i}" class="${d.i===i?'on':''}">${ILAB[i]}</button>`).join('')}<button data-dk="${S.doms.indexOf(d)}" data-di="0" aria-label="elimina">✕</button></div></div>`).join(''):'<p class="mut">Nessun DOMS segnato negli ultimi 14 giorni.</p>'}</div>
   <p class="mut" id="status">${esc(S.err)}${queue.length?' Dati in attesa di salvataggio: '+queue.length:''}</p>`;
   const pk=app.querySelector('[data-act=pick]');if(pk)pk.onclick=pickWork;
-  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{view=b.dataset.go;render()});
+  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
   app.querySelector('[data-act=doms]').onclick=openDoms;
   const ew=app.querySelector('[data-act=endw]');if(ew)ew.onclick=()=>openAsk('Vuoi davvero terminare l’allenamento '+W.giorno+'? Le serie fatte restano salvate.',[['Sì, termina',async()=>{await endWork();render()}],['Annulla','']]);
   app.querySelectorAll('[data-dk]').forEach(b=>b.onclick=()=>{const d=S.doms[+b.dataset.dk];d.i=+b.dataset.di;
@@ -351,13 +351,14 @@ function startWork(g){
 function openEx(id){
   W.cur=id;W.var=W.var||{};
   if(!W.sets.some(s=>s.slot===id)){
-    const ex=exById(id);const vid=W.var[id]||slug(ex.nome);W.var[id]=vid;fillPlan(ex,vid,0);
+    const ex=exById(id);const vid=W.var[id]||lastVar(ex)||slug(ex.nome);W.var[id]=vid;fillPlan(ex,vid,0);
     if(!W.order.includes(id))W.order.push(id);
   }
   saveW()}
 function wuPct(vid){const l=lastSession(vid);const fb=l?l.sets.filter(s=>s.tipo==='riscaldamento').map(s=>s.rir):[];return fb.includes('pesante')?-10:(fb.length&&fb.every(x=>x==='leggero')?10:0)}
 function wuSets(ex,vid,wkg){if(isBW(vid))return [];const step=ex.inc>=2.5?2.5:(ex.inc||1),rd=x=>wkg>0?Math.max(step,Math.round(x/step)*step):0;const [p1,r1,p2,r2]=cfg.wu,a=wuPct(vid);
   const o=[[rd(wkg*(p1+a)/100),r1],[rd(wkg*(p2+a)/100),r2]];if(['squat','stacco_rumeno'].includes(ex.id))o.push([rd(wkg*.7),3]);return o}
+function lastVar(ex){const vs=slotVars(ex);let best=null;for(const s of allSets())if(vs.includes(s.ex)&&(!best||s.t>best.t))best=s;return best?best.ex:null}
 function fillPlan(ex,vid,startN){const p=plan(ex,vid);W.props[ex.id]={aumento:p.aumento,newW:p.newW,vid};
   p.sets=p.sets.filter(s=>s.tipo!=='riscaldamento');const wk=(p.sets[0]||{}).peso||0;if(!startN)p.sets=wuSets(ex,vid,wk).map(([w,r])=>({tipo:'riscaldamento',peso:w,rip:r,aum:false,wu:1})).concat(p.sets);
   p.sets.forEach((s,i)=>W.sets.push({id:'s'+Date.now()+'_'+vid+'_'+(startN+i),slot:ex.id,ex:vid,n:startN+i+1,tipo:s.tipo,peso:s.peso,rip:s.rip,rir:'',pp:s.peso,pr:s.rip,aum:s.aum?1:0,done:false,wu:s.wu?1:0}))}
@@ -611,7 +612,10 @@ function vSet(app){
   $('#sct').onclick=()=>{const a=document.createElement('a');a.href='shortcuts://run-shortcut?name='+encodeURIComponent(cfg.scName||'Recupero')+'&input=text&text=10';location.href=a.href;beepInit()};
   $('#rl').onclick=()=>{showLoader('Ricarico i dati dal foglio…');flush().then(load).finally(hideLoader)}}
 
-document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;render();scrollTo(0,0)});
+const ORD=['work','prog','home','body','set'];
+function go(v){const d=Math.sign(ORD.indexOf(v)-ORD.indexOf(view));view=v;render();scrollTo(0,0);
+  if(d&&!matchMedia('(prefers-reduced-motion: reduce)').matches){try{$('#app').animate([{transform:`translateX(${d*35}%)`,opacity:0},{transform:'none',opacity:1}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'})}catch(e){}}}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 setInterval(()=>{if(view==='home'&&S.ok&&!$('#ov').innerHTML){const y=scrollY;render();scrollTo(0,y)}},300000);
 if(W&&W.timer)tick=setInterval(drawTimer,250);
 setInterval(()=>{if(queue.length)flush()},30000);
