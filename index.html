@@ -71,7 +71,11 @@ nav.tabs button.mid span{display:none}
 .sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
 #status{font-size:13px}
 #stk{position:sticky;top:0;z-index:5;margin:-16px -16px 12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgb(6 12 26/.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-#stk h1{font-size:26px;line-height:1.15}
+#stk h1{font-size:26px;line-height:1.15}#stk h1.m{font-size:23px}#stk h1.l{font-size:20px}
+.timer.tsm{flex-wrap:nowrap;padding:8px 8px 8px 14px;gap:12px}.timer.tsm #tt{font-size:28px;line-height:1;margin-right:auto}.timer.tsm #tx{min-height:36px;width:36px;padding:0;border-radius:18px;font-size:16px}
+.fbq{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0 10px}.fbq .lbl{font-size:13px;color:var(--mut);margin:0}
+.dots{display:flex;gap:12px}.dot{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:2px solid rgb(255 255 255/.25)}.dot.on{outline:3px solid #fff;outline-offset:2px;border-color:#fff}
+.chips.sm{display:flex;gap:6px;flex-wrap:nowrap}.chips.sm button{min-height:32px;padding:0 10px;font-size:13px}
 #stk .meta{font-size:13px;color:var(--mut);margin-top:2px}
 #stk #tbox{position:static;margin:10px 0 0}
 #stk .timer{border-radius:14px}
@@ -412,12 +416,12 @@ function vWork(app){
   const first=W.sets.filter(x=>x.done).map(x=>x.doneAt).sort()[0];const el=Math.floor((Date.now()-W.t)/60000);
   const late=first&&Date.now()-first>105*60000&&todo.length>2;
   const dnHere=sets.filter(x=>x.done).length;
-  app.innerHTML=`<div id="stk"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><div style="min-width:0"><h1>${esc(varName(vid))}</h1><div class="meta">${esc(W.giorno)} · esercizio ${pos} di ${exs.length} · ${left} serie allenanti rimaste · ⏱ <span id="elt">${Math.floor(el/60)}:${pad(el%60)}</span></div></div><button data-act="chg" class="chip" style="flex:none;margin-top:4px">Cambia</button></div><div id="tbox"></div></div>
+  app.innerHTML=`<div id="stk"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><div style="min-width:0"><h1 class="${varName(vid).length>24?'l':varName(vid).length>16?'m':''}">${esc(varName(vid))}</h1><div class="meta">${pos}/${exs.length} · ${left} serie rimaste · Allenamento <span id="elt">${Math.floor(el/60)}:${pad(el%60)}</span></div></div><button data-act="chg" class="chip" style="flex:none;margin-top:4px">Cambia</button></div><div id="tbox"></div></div>
   ${late?`<div class="alert">Sei a più di un’ora e tre quarti di pesi e mancano ${todo.length} esercizi: valuta di saltare quelli meno importanti.</div>`:''}
   <p class="mut" style="margin:0 0 6px">Obiettivo ${Math.min(ex.serie,3)} × ${ex.rmin}-${ex.rmax}${bw?' · corpo libero':''}${stalled(vid)?' · <b style="color:#f87171">stallo</b>':''}</p>
   <div class="row" style="gap:6px;margin-bottom:6px">${bst?`<button class="chip" data-act="last">Ultima volta: ${fmt(bst.peso)} × ${bst.rip}</button>`:'<span class="chip" style="border:1px solid var(--line)">Prima volta</span>'}<button class="chip" data-act="reg">${regs.length?'Regolazioni: '+regs.map(r=>esc(r.k)+' '+esc(r.v)).join(', '):'+ Regolazioni'}</button></div>
   ${prop.aumento?`<div class="alert"><b>Oggi prova ${fmt(prop.newW)} kg.</b></div>`:''}
-  ${sets.map((s,i)=>setRow2(s,i===curIdx,openSet?openSet===s.id:i===curIdx)).join('')}
+  ${sets.map((s,i)=>setRow2(s,i===curIdx,openSet?openSet===s.id:i===curIdx)+(s.id===W.lastSet&&s.done?qChips(s):'')).join('')}
   ${curIdx>=0?`<button class="big pri" data-act="done" style="margin-top:12px">Serie fatta</button>`:''}
   <div class="row" style="margin-top:10px"><button data-act="add">+ Aggiungi serie</button>${curIdx<0?`<button class="pri" data-act="next">Esercizio successivo</button>`:''}</div>
   ${todo.length?`<p class="mut" style="margin-top:18px">Prossimo: <b style="color:var(--ink)">${esc(todo[0].nome)}</b></p>`:''}
@@ -466,8 +470,9 @@ function setRow2(s,cur,open){
    ${s.done?`<div style="margin-top:8px">${qChips(s)}</div>`:''}
   </div>`}
 function qChips(s){
-  if(s.tipo==='riscaldamento')return `<span class="lbl">Com’era il riscaldamento?</span><div class="chips">${[['leggero','Leggero'],['giusto','Giusto'],['abbastanza','Pesante'],['pesante','Troppo pesante']].map(([v,l])=>`<button data-s="${s.id}" data-a="rir" data-v="${v}" class="${s.rir===v?'on':''}">${l}</button>`).join('')}</div>`;
-  return `<span class="lbl">Ripetizioni che ti restavano (facoltativo)</span><div class="chips">${['0','1','2','3+'].map(v=>`<button data-s="${s.id}" data-a="rir" data-v="${v}" class="${s.rir===v?'on':''}">${v==='0'?'Cedimento':v}</button>`).join('')}</div>`}
+  const L={leggero:'leggero',giusto:'giusto',abbastanza:'pesante',pesante:'troppo pesante'};
+  if(s.tipo==='riscaldamento')return `<div class="fbq"><span class="lbl">Riscaldamento${s.rir?' · '+L[s.rir]:''}</span><span class="dots">${[['leggero','#bae6fd'],['giusto','#38bdf8'],['abbastanza','#1d4ed8'],['pesante','#000']].map(([v,c])=>`<button data-s="${s.id}" data-a="rir" data-v="${v}" class="dot${s.rir===v?' on':''}" style="background:${c}" aria-label="${L[v]}"></button>`).join('')}</span></div>`;
+  return `<div class="fbq"><span class="lbl">Ripetizioni rimaste</span><span class="chips sm">${['0','1','2','3+'].map(v=>`<button data-s="${s.id}" data-a="rir" data-v="${v}" class="${s.rir===v?'on':''}">${v==='0'?'Ced.':v}</button>`).join('')}</span></div>`}
 function carry(s){const ss0=setsOf(s.slot||s.ex),fw=ss0.find(x=>x.tipo!=='riscaldamento');if(fw===s){const ex=exById(s.slot),ws=wuSets(ex,s.ex,s.peso);ss0.filter(x=>x.wu&&!x.done&&!x.touched).forEach((x,i)=>{if(ws[i]){x.peso=ws[i][0];x.pp=ws[i][0]}})}
   const ss=ss0;for(const x of ss){if(x.n<=s.n||x.done||x.touched||x.wu)continue;if(x.tipo===s.tipo||(!x.pp&&s.tipo==='allenante'))x.peso=s.peso}}
 function warmup(ex,vid,sets){
@@ -494,10 +499,10 @@ function setDone(s,ex){
   // carica le serie precedenti già concluse
   uploadSet(s);for(const x of W.sets)if(x.done&&!x.uploaded)uploadSet(x);
   W.lastSet=s.id;startTimer(ex.rec);openSet=null;
-  saveW();render();const c=document.querySelector('.set.cur')||document.querySelector('[data-act=add]');if(c)c.scrollIntoView({block:'center'})}
+  saveW();render();requestAnimationFrame(()=>{const c=document.querySelector('.set.cur')||document.querySelector('[data-act=done]')||document.querySelector('[data-act=add]');const k=document.querySelector('#stk');if(c){const fb=document.querySelector('.fbq');const t=(fb||c).getBoundingClientRect().top+scrollY-(k?k.offsetHeight:0)-8;scrollTo({top:Math.max(0,t),behavior:'smooth'})}})}
 function bindQ(root){root.querySelectorAll('[data-a=rir]').forEach(el=>el.onclick=()=>{const s=W.sets.find(x=>x.id===el.dataset.s);if(!s)return;s.rir=s.rir===el.dataset.v?'':el.dataset.v;changed(s);saveW();
   if(s.rir==='3+'&&s.tipo!=='riscaldamento'){openAsk('Ti restavano 3 o più ripetizioni: era una serie di riscaldamento?',[['Sì, riscaldamento',()=>{s.tipo='riscaldamento';s.rir='';changed(s);saveW();render()}],['No, allenante','']])}
-  root.querySelectorAll('[data-a=rir]').forEach(x=>x.classList.toggle('on',x.dataset.v===s.rir&&x.dataset.s===s.id));if(view==='work'){const q=document.querySelector('#tbox .q');}})}
+  if(view==='work'){const y=scrollY;render();scrollTo(0,y)}})}
 function uploadSet(x){x.uploaded=true;enqueue({op:'append',sheet:'Serie',key:x.id,rows:[serieRow(x)]})}
 // quando la riga arriva, eventuali modifiche successive aggiornano quella riga
 async function endWork(){
@@ -538,10 +543,7 @@ function drawTimer(){
   const a=Math.abs(left),txt=Math.floor(a/60)+':'+pad(a%60);
   if(b.dataset.tid===String(W.timer.end)&&$('#tt')){$('#tt').textContent=txt;return}
   b.dataset.tid=String(W.timer.end);
-  const ls_=W.sets.find(x=>x.id===W.lastSet);
-  b.innerHTML=`<div class="timer"><div><span style="font-size:13px;opacity:.8">Recupero</span><br><b id="tt">${txt}</b></div><div class="row"><button id="t30">+30 s</button><button id="tx">Chiudi</button></div>${ls_?`<div class="q" style="width:100%"><div style="width:100%">${qChips(ls_).replace('class="lbl"','class="lbl" style="color:#dbeafe"')}</div></div>`:''}</div>`;
-  bindQ(b);
-  $('#t30').onclick=()=>{W.timer.end+=30000;W.timer.beeped=false;saveW();drawTimer()};
+  b.innerHTML=`<div class="timer tsm"><span style="font-size:14px;opacity:.85">Recupero</span><b id="tt">${txt}</b><button id="tx" aria-label="Chiudi">✕</button></div>`;
   $('#tx').onclick=stopTimer}
 
 /* ---------- finestre ---------- */
