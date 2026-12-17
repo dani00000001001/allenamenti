@@ -71,7 +71,10 @@ nav.tabs button.mid span{display:none}
 .sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
 #status{font-size:13px}
 #stk{position:sticky;top:0;z-index:5;margin:-16px -16px 12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgb(6 12 26/.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-#stk h1{font-size:26px;line-height:1.15}#stk h1.m{font-size:23px}#stk h1.l{font-size:20px}
+#stk h1{font-size:26px;line-height:1.15}
+.cal .cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal .cw{font-size:12px;color:var(--mut);padding:2px 0}
+.cal .cd{min-height:0;height:38px;width:38px;margin:auto;padding:0;border-radius:50%;background:transparent;border:2px solid transparent;font-size:15px;color:var(--ink)}
+.cal .cd:disabled{opacity:.55}.cal .cd.on{border-color:#3b82f6;background:rgb(59 130 246/.18);font-weight:700}.cal .cd.td{text-decoration:underline;text-underline-offset:4px}#stk h1.m{font-size:23px}#stk h1.l{font-size:20px}
 .timer.tsm{flex-wrap:nowrap;padding:8px 8px 8px 14px;gap:12px}.timer.tsm #tt{font-size:28px;line-height:1;margin-right:auto}.timer.tsm #tx{min-height:36px;width:36px;padding:0;border-radius:18px;font-size:16px}
 .fbq{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0 10px}.fbq .lbl{font-size:13px;color:var(--mut);margin:0}
 .dots{display:flex;gap:12px}.dot{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:2px solid rgb(255 255 255/.25)}.dot.on{outline:3px solid #fff;outline-offset:2px;border-color:#fff}
@@ -429,13 +432,14 @@ function vWork(app){
   <details class="done-list"><summary>Fatti (${done.length})</summary>${done.map(e=>`<button class="exrow" data-ex="${esc(e.id)}"><span>${esc(e.nome)}</span><small>${W.skip&&W.skip.includes(e.id)?'saltato':W.sets.filter(x=>x.slot===e.id&&x.done).length+' serie'}</small></button>`).join('')||'<p class="mut">Ancora nessuno.</p>'}</details>
   ${dnHere?`<button class="skip" data-act="move">Serie segnate sull’esercizio sbagliato? Spostale</button>`:''}
   <button class="skip" data-act="skip">Salta esercizio</button>
-  <div class="row" style="justify-content:center"><button data-act="end" class="skip" style="margin-top:4px">Termina allenamento</button></div>
+  <div class="row" style="justify-content:center;gap:10px"><button data-act="end" class="skip" style="margin-top:4px">Termina allenamento</button><button data-act="cancel" class="skip" style="margin-top:4px;color:#f87171">Annulla allenamento</button></div>
   <p class="mut" id="status" style="margin-top:12px">${queue.length?'Dati in attesa di salvataggio: '+queue.length:''}</p>`;
   drawTimer();
   app.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>askChange(b.dataset.ex));
   app.querySelector('[data-act=chg]').onclick=()=>pickVariant(ex,vid);
   app.querySelector('[data-act=end]').onclick=()=>openAsk('Termino l’allenamento e salvo tutto?',[['Sì, termina',async()=>{await endWork();view='home';render()}],['Continua','']]);
   app.querySelector('[data-act=reg]').onclick=()=>openReg(ex);
+  app.querySelector('[data-act=cancel]').onclick=cancelWork;
   const lb=app.querySelector('[data-act=last]');if(lb)lb.onclick=()=>{const w=last.sets.filter(x=>x.tipo==='riscaldamento');openAsk('Ultima volta ('+daysAgo(last.t)+' giorni fa): '+last.sets.map(x=>(x.tipo==='riscaldamento'?'risc. ':'')+fmt(x.peso)+'×'+x.rip).join(', '),[['Ok','']])};
   const mv=app.querySelector('[data-act=move]');if(mv)mv.onclick=()=>moveSets(ex);
   app.querySelector('[data-act=skip]').onclick=()=>openAsk('Vuoi saltare '+ex.nome+'?',[['Salta',()=>{W.skip=W.skip||[];if(!W.skip.includes(ex.id))W.skip.push(ex.id);W.sets=W.sets.filter(x=>!(x.slot===ex.id&&!x.done));const i0=exs.findIndex(e=>e.id===ex.id);const n=exs.slice(i0+1).concat(exs.slice(0,i0)).find(e=>!slotDone(e));if(n){openEx(n.id)}saveW();render();scrollTo(0,0)}],['Annulla','']]);
@@ -525,6 +529,50 @@ async function endWork0(){
   S.sess.push({id:W.id,t:W.t,giorno:W.giorno});
   W=null;saveW();ls.set('cache',{ex:S.ex,sets:S.sets,sess:S.sess,mis:S.mis,doms:S.doms,reg:S.reg,regRows:S.regRows})}
 
+
+/* ---------- elimina allenamento + calendario ---------- */
+async function deleteSession(id){
+  showLoader('Elimino l’allenamento…');
+  try{
+    if(flushing)try{await flushing}catch(e){}
+    queue=queue.filter(j=>!JSON.stringify(j.rows||[]).includes(id));ls.set('queue',queue);
+    const [se,sd,dm,al]=await Promise.all(['Serie!C1:C','Sedute!A1:A','DOMS!B1:B','Alert!B1:B'].map(getRange));
+    const jobs=[];
+    se.forEach((r,i)=>{if(r[0]===id)jobs.push(['Serie!A'+(i+1)+':T'+(i+1),20])});
+    sd.forEach((r,i)=>{if(r[0]===id)jobs.push(['Sedute!A'+(i+1)+':J'+(i+1),10])});
+    dm.forEach((r,i)=>{if(r[0]===id)jobs.push(['DOMS!A'+(i+1)+':D'+(i+1),4])});
+    al.forEach((r,i)=>{if(r[0]===id)jobs.push(['Alert!A'+(i+1)+':G'+(i+1),7])});
+    for(const [rg,n] of jobs)await call('update_values',{range:rg,values:[Array(n).fill('')]});
+    S.sets=S.sets.filter(x=>x.sess!==id);S.sess=S.sess.filter(x=>x.id!==id);S.doms=S.doms.filter(x=>x.sess!==id);
+    ls.set('cache',{ex:S.ex,sets:S.sets,sess:S.sess,mis:S.mis,doms:S.doms,reg:S.reg,regRows:S.regRows});
+    status('Allenamento eliminato')
+  }catch(e){openAsk('Non sono riuscito a eliminarlo: '+(e&&e.message||e)+'. Riprova con la connessione attiva.',[['Ok','']])}
+  finally{hideLoader()}}
+function cancelWork(){openAsk('Annullo questo allenamento? Non verrà salvato e quello già registrato viene cancellato dal foglio.',[['Sì, annulla',async()=>{const id=W.id;stopTimer();W=null;saveW();await deleteSession(id);view='home';render()}],['No','']])}
+let calM=0;
+function sessList(){const m={};for(const x of S.sess)m[x.id]={id:x.id,t:x.t,giorno:x.giorno};for(const x of S.sets)if(x.sess&&!m[x.sess])m[x.sess]={id:x.sess,t:num(String(x.sess).slice(1))||x.t,giorno:x.giorno};return Object.values(m).filter(x=>x.t)}
+function drawCal(el){
+  const now=new Date(),d0=new Date(now.getFullYear(),now.getMonth()+calM,1),y=d0.getFullYear(),mo=d0.getMonth();
+  const days=new Date(y,mo+1,0).getDate(),lead=(d0.getDay()+6)%7;
+  const by={};for(const x of sessList()){const k=dstr(x.t);(by[k]=by[k]||[]).push(x)}
+  const tk=dstr(Date.now());
+  let cells='';for(let i=0;i<lead;i++)cells+='<span></span>';
+  for(let d=1;d<=days;d++){const k=dstr(new Date(y,mo,d).getTime());const has=by[k];cells+=`<button class="cd${has?' on':''}${k===tk?' td':''}" ${has?`data-day="${k}"`:'disabled'}>${d}</button>`}
+  const MN=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+  const nm=Object.keys(by).filter(k=>k.startsWith(y+'-'+pad(mo+1))).length;
+  el.innerHTML=`<div class="card cal"><div class="row sp"><button class="chip" data-cm="-1">‹</button><b>${MN[mo]} ${y}</b><button class="chip" data-cm="1" ${calM>=0?'disabled':''}>›</button></div><p class="mut" style="margin:4px 0 8px;font-size:13px;text-align:center">${nm} allenament${nm===1?'o':'i'} questo mese</p><div class="cgrid">${['L','M','M','G','V','S','D'].map(x=>`<span class="cw">${x}</span>`).join('')}${cells}</div></div>`;
+  el.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{calM+=+b.dataset.cm;if(calM>0)calM=0;drawCal(el)});
+  el.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>openDay(by[b.dataset.day],el))}
+function openDay(list,el){const ov=$('#ov');
+  const html=list.sort((a,b)=>a.t-b.t).map(x=>{const ss=S.sets.filter(s=>s.sess===x.id).sort((a,b)=>a.t-b.t);const g={};for(const s of ss)(g[s.nome||varName(s.ex)]=g[s.nome||varName(s.ex)]||[]).push(s);
+    const dur=ss.length?Math.round((ss[ss.length-1].t-x.t)/60000):null;
+    return `<div class="card" style="margin:10px 0"><div class="row sp" style="flex-wrap:nowrap"><div><b style="font-size:18px">${esc(x.giorno||'Allenamento')}</b><div class="mut" style="font-size:13px">${new Date(x.t).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})} · ore ${tstr(x.t).slice(11)}${dur?' · '+dur+' min':''}</div></div><button class="chip" data-more="${esc(x.id)}" aria-label="Altro" style="font-size:20px;letter-spacing:1px">⋯</button></div>
+    ${Object.entries(g).map(([n,a])=>`<div style="margin-top:10px"><b>${esc(n)}</b><div class="mut" style="font-size:14px">${a.map(s=>(s.tipo==='riscaldamento'?'r ':'')+fmt(s.peso)+'×'+s.rip).join(' · ')}</div></div>`).join('')||'<p class="mut">Nessuna serie registrata.</p>'}</div>`}).join('');
+  ov.innerHTML=`<div class="overlay"><div class="sheet" style="max-height:80vh;overflow:auto">${html}<button data-act="x" style="margin-top:6px;width:100%">Chiudi</button></div></div>`;
+  ov.querySelector('[data-act=x]').onclick=()=>ov.innerHTML='';
+  ov.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const id=b.dataset.more;ov.innerHTML='';
+    openAsk('Allenamento del '+new Date(list.find(x=>x.id===id).t).toLocaleDateString('it-IT'),[['Elimina allenamento',()=>openAsk('Elimino questo allenamento e tutte le sue serie dal foglio? Non si può annullare.',[['Sì, elimina',async()=>{await deleteSession(id);render()}],['No','']])],['Chiudi','']])})}
+
 /* ---------- timer ---------- */
 function beepInit(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}}
 function beep(){try{if(!actx)return;const t0=actx.currentTime;for(let i=0;i<3;i++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+i*.35);g.gain.exponentialRampToValueAtTime(.5,t0+i*.35+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+i*.35+.25);o.start(t0+i*.35);o.stop(t0+i*.35+.3)}}catch(e){}}
@@ -583,9 +631,10 @@ const PER=[['1m','Ultimo mese'],['3m','Ultimi 3 mesi'],['1y','Ultimo anno'],['al
 function metrics(sets){const w=sets.filter(s=>s.tipo!=='riscaldamento'&&(s.peso>0||isBW(s.ex)));if(!w.length)return null;const b=bestOf(w);
   return {kg:Math.max(...w.map(s=>s.peso)),rip:w.reduce((a,s)=>a+s.rip,0),score:Math.round(e1rm(b)*10)/10,vol:Math.round(w.reduce((a,s)=>a+s.peso*s.rip,0)),best:b}}
 const SEL='width:100%;font:inherit;font-size:16px;color:inherit;background:rgb(8 16 32/.7);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:0 10px';
-function vProg(app){
+function vProg(app){app.innerHTML='<h1>Progressi</h1><div id="cal"></div><div id="pg"></div>';drawCal($('#cal'));vProg0($('#pg'))}
+function vProg0(app){
   const vids=[...new Set(allSets().map(s=>s.ex))].filter(v=>sessionsOf(v).some(x=>metrics(x.sets)));
-  if(!vids.length){app.innerHTML='<h1>Progressi</h1><p class="mut">I grafici compaiono dopo il primo allenamento.</p>';return}
+  if(!vids.length){app.innerHTML='<p class="mut">I grafici compaiono dopo il primo allenamento.</p>';return}
   if(!progEx||!vids.includes(progEx))progEx=vids[0];
   const byDay={};for(const v of vids){const sl=exById(v);const g=sl?sl.giorno:'Altro';(byDay[g]=byDay[g]||[]).push(v)}
   const all=sessionsOf(progEx).map(x=>({t:x.t,m:metrics(x.sets)})).filter(x=>x.m);
@@ -602,7 +651,7 @@ function vProg(app){
     const dl=t=>{const d=new Date(t);return pad(d.getDate())+'/'+pad(d.getMonth()+1)};
     chart=`<svg class="chart" viewBox="0 0 ${W0} ${H0}">${grid}<polyline points="${pts.map((p,i)=>X(p.t)+','+Y(v[i])).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>${pts.map((p,i)=>`<circle cx="${X(p.t)}" cy="${Y(v[i])}" r="3.5" fill="#60a5fa"/>`).join('')}
     <text x="${L}" y="${H0-8}" font-size="11" fill="var(--mut)">${dl(t0)}</text><text x="${W0-Rr}" y="${H0-8}" font-size="11" fill="var(--mut)" text-anchor="end">${dl(t1)}</text></svg>`}
-  app.innerHTML=`<h1>Progressi</h1>
+  app.innerHTML=`
   <label class="lbl" style="margin-top:12px">Esercizio</label><select id="pe" style="${SEL}">${Object.entries(byDay).map(([g,l])=>`<optgroup label="${esc(DLAB[g]?DLAB[g][0]:g)}">${l.map(x=>`<option value="${esc(x)}" ${x===progEx?'selected':''}>${esc(varName(x))}</option>`).join('')}</optgroup>`).join('')}</select>
   <div class="row" style="margin-top:10px;flex-wrap:nowrap"><label style="flex:1"><span class="lbl">Mostra</span><select id="pm" style="${SEL}">${Object.entries(MET).map(([k,m])=>`<option value="${k}" ${k===progM?'selected':''}>${m[0]}</option>`).join('')}</select></label>
   <label style="flex:1"><span class="lbl">Periodo</span><select id="pp" style="${SEL}">${PER.map(([k,l])=>`<option value="${k}" ${k===progP?'selected':''}>${l}</option>`).join('')}</select></label></div>
