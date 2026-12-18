@@ -424,8 +424,8 @@ function vWork(app){
   <p class="mut" style="margin:0 0 6px">Obiettivo ${Math.min(ex.serie,3)} × ${ex.rmin}-${ex.rmax}${bw?' · corpo libero':''}${stalled(vid)?' · <b style="color:#f87171">stallo</b>':''}</p>
   <div class="row" style="gap:6px;margin-bottom:6px">${bst?`<button class="chip" data-act="last">Ultima volta: ${fmt(bst.peso)} × ${bst.rip}</button>`:'<span class="chip" style="border:1px solid var(--line)">Prima volta</span>'}<button class="chip" data-act="reg">${regs.length?'Regolazioni: '+regs.map(r=>esc(r.k)+' '+esc(r.v)).join(', '):'+ Regolazioni'}</button></div>
   ${prop.aumento?`<div class="alert"><b>Oggi prova ${fmt(prop.newW)} kg.</b></div>`:''}
-  ${sets.map((s,i)=>setRow2(s,i===curIdx,openSet?openSet===s.id:i===curIdx)+(s.id===W.lastSet&&s.done?qChips(s):'')).join('')}
-  ${curIdx>=0?`<button class="big pri" data-act="done" style="margin-top:12px">Serie fatta</button>`:''}
+  ${sets.map((s,i)=>{const op=openSet?openSet===s.id:i===curIdx;return setRow2(s,i===curIdx,op)+(s.id===W.lastSet&&s.done&&!op?qChips(s):'')}).join('')}
+  ${curIdx>=0&&!(openSet&&sets.some(x=>x.id===openSet&&x.done))?`<button class="big pri" data-act="done" style="margin-top:12px">Serie fatta</button>`:''}
   <div class="row" style="margin-top:10px"><button data-act="add">+ Aggiungi serie</button>${curIdx<0?`<button class="pri" data-act="next">Esercizio successivo</button>`:''}</div>
   ${todo.length?`<p class="mut" style="margin-top:18px">Prossimo: <b style="color:var(--ink)">${esc(todo[0].nome)}</b></p>`:''}
   <details class="done-list"><summary>Da fare (${todo.length})</summary>${todo.map(e=>`<button class="exrow" data-ex="${esc(e.id)}"><span>${esc(e.nome)}</span><small>${Math.min(e.serie,3)}×${e.rmin}-${e.rmax}</small></button>`).join('')||'<p class="mut">Niente altro.</p>'}</details>
