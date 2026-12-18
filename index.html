@@ -72,7 +72,8 @@ nav.tabs button.mid span{display:none}
 #status{font-size:13px}
 #stk{position:sticky;top:0;z-index:5;margin:-16px -16px 12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgb(6 12 26/.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 #stk h1{font-size:26px;line-height:1.15}
-nav.tabs button.on:not(.mid){background:transparent!important}nav.tabs button.mid.on{box-shadow:none!important}
+nav.tabs button span{display:none!important}
+.plates{margin-top:10px}.pchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.pchips button{min-height:34px;padding:0 10px;font-size:14px;border-radius:17px}nav.tabs button.on:not(.mid){background:transparent!important}nav.tabs button.mid.on{box-shadow:none!important}
 nav.tabs .lens{position:absolute;inset:0;pointer-events:none;z-index:1;border-radius:inherit}
 nav.tabs .lin{position:absolute;inset:0;background:#0c1529;border-radius:inherit}
 nav.tabs .lin>div{position:absolute;display:flex;align-items:center;justify-content:center;color:var(--mut);border-radius:24px}
@@ -329,7 +330,7 @@ function moveInd(v){const g=$('#gind');if(!g||!tabBtn(v))return;cloneTabs();
   const a=g.animate([{transform:`translateX(${x0}px) scale(1,1)`},{transform:`translateX(${x0+(x1-x0)*.2}px) scale(${(1+st)/2},.75)`,offset:.18},{transform:`translateX(${mid}px) scale(${st},.6)`,offset:.45},{transform:`translateX(${x1+(x1>x0?7:-7)}px) scale(.9,1.12)`,offset:.78},{transform:`translateX(${x1}px) scale(1,1)`}],{duration:540,easing:'cubic-bezier(.3,.7,.2,1)'});
   g.style.transform=`translateX(${x1}px)`;cancelAnimationFrame(indRaf);const loop=()=>{lensSync();indRaf=requestAnimationFrame(loop)};loop();
   a.onfinish=()=>{cancelAnimationFrame(indRaf);lensSync()};
-  const bi=[...document.querySelectorAll('#tabs button')].indexOf(tabBtn(v)),ic=$('#lin')&&$('#lin').children[bi]&&$('#lin').children[bi].querySelector('.ic');if(ic)setTimeout(()=>ic.animate([{transform:'scale(1)'},{transform:'scale(1.28)'},{transform:'scale(1)'}],{duration:320,easing:'ease-out'}),420)}
+}
 addEventListener('resize',()=>{indV=null;moveInd(view)});
 function render(){
   for(const b of document.querySelectorAll('#tabs button'))b.classList.toggle('on',b.dataset.v===view);
@@ -479,6 +480,7 @@ function vWork(app){
     if(a==='pm')s.peso=Math.max(0,+(s.peso-(ex.inc>=2?1:0.5)).toFixed(2));
     if(a==='pp')s.peso=+(s.peso+(ex.inc>=2?1:0.5)).toFixed(2);
     if(a==='rm')s.rip=Math.max(0,s.rip-1);if(a==='rp')s.rip++;
+    if(a==='plate'||a==='pz'){const b=barW(s.ex)||0;s.peso=a==='pz'?b:+(Math.max(s.peso,b)+2*num(el.dataset.v)).toFixed(2);s.touched=true;carry(s)}
     if(a==='tipoR'||a==='tipoA'){const nt=a==='tipoR'?'riscaldamento':'allenante';if(s.tipo!==nt){s.tipo=nt;s.rir='';s.wu=0}}
     if(a==='rir'){s.rir=s.rir===el.dataset.v?'':el.dataset.v;if(s.rir==='3+'&&s.tipo!=='riscaldamento'){changed(s);saveW();render();openAsk('Ti restavano 3 o più ripetizioni: era una serie di riscaldamento?',[['Sì, riscaldamento',()=>{s.tipo='riscaldamento';changed(s);saveW();render()}],['No, allenante','']]);return}}
     if(a==='pm'||a==='pp'){carry(s)}
@@ -487,16 +489,23 @@ function vWork(app){
   app.querySelectorAll('input[data-w]').forEach(inp=>inp.onchange=()=>{const s=W.sets.find(x=>x.id===inp.dataset.w);s.peso=num(inp.value);s.touched=true;carry(s);changed(s);saveW();render()});
 }
 let openSet=null;
+const isDB=ex=>/manubri/i.test(varName(ex)||'');
+function barW(ex){const n=(varName(ex)||'').toLowerCase();if(/multipower|smith/.test(n))return num(cfg.barSm??15);if(/\bez\b/.test(n))return num(cfg.barEz??10);if(/bilanciere/.test(n))return num(cfg.barOl??20);return null}
+const PLATES=[25,20,15,10,5,2.5,2,1.25];
+function plateCombo(side){const out=[];let r=Math.round(side*100)/100;for(const p of PLATES)while(r>=p-1e-9){out.push(p);r=Math.round((r-p)*100)/100}return {out,rest:r}}
+function plateBox(s){const b=barW(s.ex);if(b==null||isBW(s.ex))return '';const side=Math.max(0,(s.peso-b)/2),c=plateCombo(side);
+  return `<div class="plates"><div class="mut" style="font-size:13px">Bilanciere ${fmt(b)} kg · per lato <b style="color:var(--ink)">${fmt(Math.round(side*100)/100)} kg</b>${c.out.length?' = '+c.out.map(fmt).join(' + '):''}${c.rest>0?' <span style="color:#f87171">(non esatto)</span>':''}</div><div class="pchips"><span class="mut" style="font-size:12px">+ per lato</span>${PLATES.slice().reverse().map(p=>`<button data-s="${s.id}" data-a="plate" data-v="${p}">${fmt(p)}</button>`).join('')}<button data-s="${s.id}" data-a="pz">Azzera</button></div></div>`}
 function setRow2(s,cur,open){
   const chk=s.done?'<span class="chk">✓</span>':'';
   const rl=s.tipo==='riscaldamento'?{leggero:'leggero',giusto:'giusto',abbastanza:'pesante',pesante:'troppo pesante'}[s.rir]:(s.rir==='0'?'cedimento':s.rir?esc(s.rir)+' in canna':'');
-  if(!open)return `<div class="set mini ${s.done?'dn':''} ${cur?'cur':''}" data-open="${s.id}"><span><b>Serie ${s.n}</b>${chk}${s.tipo==='riscaldamento'?' <span class="mut">risc.</span>':''}</span><span>${fmt(s.peso)} kg × ${s.rip}</span></div>`;
+  if(!open)return `<div class="set mini ${s.done?'dn':''} ${cur?'cur':''}" data-open="${s.id}"><span><b>Serie ${s.n}</b>${chk}${s.tipo==='riscaldamento'?' <span class="mut">risc.</span>':''}</span><span>${fmt(s.peso)} kg${isDB(s.ex)?'/man.':''} × ${s.rip}</span></div>`;
   return `<div class="set ${cur?'cur':''}">
    <div class="row sp"><b data-open="${s.id}" style="cursor:pointer">Serie ${s.n}${chk}</b><div class="seg" role="group" aria-label="Tipo di serie"><button data-s="${s.id}" data-a="tipoR" class="${s.tipo==='riscaldamento'?'on':''}">Riscaldamento</button><button data-s="${s.id}" data-a="tipoA" class="${s.tipo!=='riscaldamento'?'on':''}">Allenante</button></div></div>
    <div class="row" style="margin-top:8px;gap:16px">
-    <div><span class="lbl">${isBW(s.ex)?'Zavorra kg':'Peso kg'}</span><div class="step"><button data-s="${s.id}" data-a="pm" aria-label="meno peso">−</button><input inputmode="decimal" data-w="${s.id}" value="${fmt(s.peso)}" aria-label="peso"><button data-s="${s.id}" data-a="pp" aria-label="più peso">+</button></div></div>
+    <div><span class="lbl">${isBW(s.ex)?'Zavorra kg':isDB(s.ex)?'Kg per manubrio':barW(s.ex)!=null?'Totale kg':'Peso kg'}</span><div class="step"><button data-s="${s.id}" data-a="pm" aria-label="meno peso">−</button><input inputmode="decimal" data-w="${s.id}" value="${fmt(s.peso)}" aria-label="peso"><button data-s="${s.id}" data-a="pp" aria-label="più peso">+</button></div></div>
     <div><span class="lbl">Ripetizioni</span><div class="step"><button data-s="${s.id}" data-a="rm" aria-label="meno ripetizioni">−</button><b>${s.rip}</b><button data-s="${s.id}" data-a="rp" aria-label="più ripetizioni">+</button></div></div>
    </div>
+   ${plateBox(s)}
    ${s.aum&&!s.done?`<p class="mut" style="margin:6px 0 0">Proposta: ${fmt(s.pp)} kg × ${s.pr} (aumento)</p>`:''}
    ${s.done?`<div style="margin-top:8px">${qChips(s)}</div>`:''}
   </div>`}
@@ -692,11 +701,11 @@ function vProg0(app){
   <label style="flex:1"><span class="lbl">Periodo</span><select id="pp" style="${SEL}">${PER.map(([k,l])=>`<option value="${k}" ${k===progP?'selected':''}>${l}</option>`).join('')}</select></label></div>
   ${progP==='cu'?`<div class="row" style="margin-top:10px;flex-wrap:nowrap"><label style="flex:1"><span class="lbl">Da</span><input type="date" id="pf" value="${esc(progFrom)}"></label><label style="flex:1"><span class="lbl">A</span><input type="date" id="pt" value="${esc(progTo)}"></label></div>`:''}
   <div class="card">
-   ${KR&&bl?`<div class="row sp"><div><span class="lbl">Ultima serie migliore</span><span class="big-n">${fmt(bl.peso)}</span> <span class="mut">kg × ${bl.rip}</span></div>${bp?`<div style="text-align:right"><span class="lbl">Rispetto alla volta prima</span><b>${dTxt(bl,bp)}</b></div>`:''}</div><p class="mut" style="margin:6px 0 8px">${pts.length} sedute nel periodo</p>`:''}
+   ${KR&&bl?`<div class="row sp"><div><span class="lbl">Ultima serie migliore</span><span class="big-n">${fmt(bl.peso)}</span> <span class="mut">kg${isDB(progEx)?' per manubrio':''} × ${bl.rip}</span></div>${bp?`<div style="text-align:right"><span class="lbl">Rispetto alla volta prima</span><b>${dTxt(bl,bp)}</b></div>`:''}</div><p class="mut" style="margin:6px 0 8px">${pts.length} sedute nel periodo</p>`:''}
    ${!KR&&v.length?`<div class="row sp"><div><span class="lbl">Ultimo</span><span class="big-n">${fmt(last)}</span> <span class="mut">${u}</span></div>${prev!=null?`<div style="text-align:right"><span class="lbl">Rispetto alla volta prima</span><b style="color:${last>=prev?'var(--ok)':'#f87171'}">${last-prev>=0?'+':''}${fmt(Math.round((last-prev)*10)/10)}</b></div>`:''}</div>
    <p class="mut" style="margin:6px 0 8px">${v.length} sedute nel periodo · dall’inizio del periodo ${last-first>=0?'+':''}${fmt(Math.round((last-first)*10)/10)} ${u} · massimo ${fmt(Math.max(...v))}${stalled(progEx)?' · <b style="color:#f87171">stallo</b>':''}</p>`:''}
    ${chart}</div>
-  <p class="mut">${KR?'Serie allenante migliore di ogni seduta: linea piena = kg (scala a sinistra), tratteggiata = ripetizioni (scala a destra).':progM==='score'?'Punteggio = forza stimata: kg × (1 + ripetizioni ÷ 30) della serie allenante migliore, ripetizioni contate fino a 15.'+(isBW(progEx)?' A corpo libero conta peso corporeo + zavorra'+(bodyKg()?'.':' (peso corporeo non segnato: uso 75 kg, segnalo in Corpo).'):''):progM==='vol'?'Volume = somma di kg × ripetizioni delle serie allenanti.':progM==='kg'?'Peso più alto delle serie allenanti in ogni seduta'+(isBW(progEx)?' (zavorra).':'.'):'Ripetizioni totali delle serie allenanti in ogni seduta.'}</p>
+  <p class="mut">${isDB(progEx)?'Pesi per singolo manubrio. ':''}${KR?'Serie allenante migliore di ogni seduta: linea piena = kg (scala a sinistra), tratteggiata = ripetizioni (scala a destra).':progM==='score'?'Punteggio = forza stimata: kg × (1 + ripetizioni ÷ 30) della serie allenante migliore, ripetizioni contate fino a 15.'+(isBW(progEx)?' A corpo libero conta peso corporeo + zavorra'+(bodyKg()?'.':' (peso corporeo non segnato: uso 75 kg, segnalo in Corpo).'):''):progM==='vol'?'Volume = somma di kg × ripetizioni delle serie allenanti.':progM==='kg'?'Peso più alto delle serie allenanti in ogni seduta'+(isBW(progEx)?' (zavorra).':'.'):'Ripetizioni totali delle serie allenanti in ogni seduta.'}</p>
   ${pts.length?`<h3 style="margin:18px 0 6px">Storico sedute</h3><div class="card">${pts.map((p,i)=>({p,i})).reverse().map(({p,i})=>{const b=p.m.best,d=dTxt(b,i?pts[i-1].m.best:null);return `<div class="set" style="padding:10px 0"><div class="row sp"><b>${new Date(p.t).toLocaleDateString('it-IT',{day:'numeric',month:'short'})}</b>${d?`<small style="color:${d.startsWith('+')?'var(--ok)':d.startsWith('-')?'#f87171':'var(--mut)'}">${d}</small>`:''}</div><div style="font-size:14px;margin-top:2px">${p.sets.map(s=>s===b?`<b>${fmt(s.peso)}×${s.rip}</b>`:s.tipo==='riscaldamento'?`<span class="mut">${fmt(s.peso)}×${s.rip}</span>`:`${fmt(s.peso)}×${s.rip}`).join(' · ')}</div></div>`}).join('')}</div>`:''}`;
   app.querySelectorAll('[data-tip]').forEach(r=>r.onclick=()=>{const p=pts[+r.dataset.tip],b=p.m.best;$('#ptip').textContent=new Date(p.t).toLocaleDateString('it-IT',{day:'numeric',month:'short'})+' · '+fmt(b.peso)+' kg × '+b.rip});
   $('#pe').onchange=e=>{progEx=e.target.value;render()};
@@ -715,6 +724,7 @@ function vBody(app){
 function vSet(app){
   app.innerHTML=`<h1>Impostazioni</h1>
   <div class="card"><h3>Palestra</h3><p class="mut">Le regolazioni delle macchine sono salvate per palestra.</p><input id="gym" value="${esc(cfg.gym)}"></div>
+  <div class="card"><h3>Peso dei bilancieri</h3><p class="mut">Serve al calcolo dei dischi. Spesso è scritto sulle estremità della barra.</p><div class="row" style="flex-wrap:nowrap;gap:10px">${[['barOl','Olimpico',20],['barEz','EZ',10],['barSm','Multipower',15]].map(([k,l,d])=>`<label style="flex:1"><span class="lbl">${l} kg</span><input inputmode="decimal" data-bar="${k}" value="${fmt(cfg[k]??d)}"></label>`).join('')}</div></div>
   <div class="card"><h3>Timer dell’iPhone</h3><p class="mut">Quando tocchi “Serie fatta” l’app avvia il comando rapido, che fa partire il timer dell’Orologio. Suona anche col Non disturbare.</p>
    <div class="row sp"><span>Usa il comando rapido</span><button id="sc" class="sw ${cfg.sc?'on':''}" role="switch" aria-checked="${cfg.sc?'true':'false'}" aria-label="Usa il comando rapido"></button></div>
    <label class="lbl" style="margin-top:10px">Nome del comando rapido</label><input id="scn" value="${esc(cfg.scName)}">
@@ -730,6 +740,7 @@ function vSet(app){
   app.querySelectorAll('[data-wu]').forEach(i=>i.onchange=()=>{cfg.wu[+i.dataset.wu]=num(i.value)||cfg.wu[+i.dataset.wu];ls.set('cfg',cfg)});
   const dc=$('#discard');if(dc)dc.onclick=()=>openAsk('Scarto i '+queue.length+' dati non ancora salvati? Non arriveranno mai nel foglio.',[['Sì, scarta',()=>{queue.length=0;ls.set('queue',queue);ls.set('failed',[]);render()}],['Annulla','']]);
   $('#relink').onclick=()=>openAsk('Vuoi scollegare l’app? Dovrai reinserire indirizzo dello script e chiave.',[['Sì, ricollega',()=>{cfg.api='';cfg.key='';ls.set('cfg',cfg);render()}],['Annulla','']]);
+  app.querySelectorAll('[data-bar]').forEach(i=>i.onchange=()=>{cfg[i.dataset.bar]=num(i.value);ls.set('cfg',cfg)});
   $('#gym').onchange=e=>{cfg.gym=e.target.value.trim()||'Palestra principale';ls.set('cfg',cfg)};
   $('#scn').onchange=e=>{cfg.scName=e.target.value.trim()||'Recupero';ls.set('cfg',cfg)};
   $('#sc').onclick=()=>{cfg.sc=!cfg.sc;ls.set('cfg',cfg);render()};
