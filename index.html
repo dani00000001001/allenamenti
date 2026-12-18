@@ -384,7 +384,7 @@ function switchVar(ex,vid){W.var[ex.id]=vid;const keep=W.sets.filter(s=>s.slot!=
 function saveW(){ls.set('work',W)}
 function setsOf(id){return W.sets.filter(s=>(s.slot||s.ex)===id).sort((a,b)=>a.n-b.n)}
 
-const slotDone=e=>{if(W.skip&&W.skip.includes(e.id))return true;const ss=W.sets.filter(x=>(x.slot||x.ex)===e.id);return ss.length&&ss.every(x=>x.done)};
+const slotDone=e=>{if(W.skip&&W.skip.includes(e.id))return true;const ss=W.sets.filter(x=>(x.slot||x.ex)===e.id);return ss.length&&(ss.every(x=>x.done)||(W.cur!==e.id&&ss.some(x=>x.done)))};
 function askChange(ex){const exs=S.ex.filter(e=>e.giorno===W.giorno&&e.id!==W.cur);
   openAsk('Passare a '+(DLAB[ex]?'':'')+exById(ex).nome+'?',[['Sì, passa',()=>{openEx(ex);render();scrollTo(0,0)}],['Annulla','']])}
 function pickVariant(ex,vid){const ov=$('#ov');const vs=slotVars(ex);
