@@ -364,8 +364,10 @@ function vSetup(app){
   app.innerHTML=`<h1>Collega il foglio</h1><p class="mut">Inserisci una volta sola l’indirizzo dello script del tuo foglio Google e la tua chiave personale. Restano solo su questo telefono.</p>
   <div class="card"><label class="lbl">Indirizzo dello script (finisce con /exec)</label><input id="sa" value="" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off">
   <label class="lbl" style="margin-top:12px">Chiave personale</label><input id="sk" type="password" value="" autocapitalize="off" autocorrect="off">
-  <button class="big pri" id="ss" style="margin-top:16px">Collega</button><p class="mut" id="status"></p></div>`;
-  $('#ss').onclick=()=>{const a=$('#sa').value.trim(),k=$('#sk').value.trim();if(!/^https:\/\/script\.google\.com\//.test(a)||!k){status('Inserisci un indirizzo script.google.com e la chiave.');return}
+  <p id="serr" role="alert" style="color:#ff8f8f;font-size:14px;margin:10px 0 0;min-height:0"></p><button class="big pri startbtn" id="ss" style="margin-top:12px">Collega</button><p class="mut" id="status"></p></div>`;
+  ['#sa','#sk'].forEach(q=>$(q).addEventListener('input',()=>{$(q).style.borderColor='';$('#serr').textContent=''}));
+  $('#ss').onclick=()=>{const a=$('#sa').value.trim(),k=$('#sk').value.trim();const bad=[];if(!a)bad.push(['#sa','Manca l’indirizzo dello script.']);else if(!/^https:\/\/script\.google\.com\//.test(a))bad.push(['#sa','L’indirizzo dello script non è valido: deve iniziare con https://script.google.com/ e finire con /exec.']);if(!k)bad.push(['#sk','Manca la chiave personale.']);
+    ['#sa','#sk'].forEach(q=>$(q).style.borderColor='');if(bad.length){bad.forEach(([q])=>$(q).style.borderColor='#ff6b6b');$('#serr').textContent=bad.length===2&&!a&&!k?'Mancano l’indirizzo dello script e la chiave personale.':bad.map(x=>x[1]).join(' ');return}
     cfg.api=a;cfg.key=k;ls.set('cfg',cfg);S.err='';S.ok=false;S.loadMsg='Verifico indirizzo e chiave…';render();load().finally(()=>{S.loadMsg=''})}}
 function vHome(app){
   const rec=recovery(),sg=suggestion();
