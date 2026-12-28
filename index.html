@@ -895,6 +895,16 @@ setInterval(()=>{if(view==='home'&&S.ok&&!$('#ov').innerHTML){const y=scrollY;re
 if(W&&W.timer)tick=setInterval(drawTimer,250);
 setInterval(()=>{if(queue.length)flush()},30000);
 render();load();
+/* ---------- aggiornamento automatico ----------
+   GitHub fa tenere la pagina in memoria al telefono per circa 10 minuti: qui si chiede la data della versione online
+   e, se è più nuova di quella aperta, si ricarica. Mai durante un allenamento o con qualcosa di aperto o scritto a metà. */
+let updT=0;
+async function aggiorna(){try{if(!/^http/.test(location.protocol)||Date.now()-updT<5000)return;updT=Date.now();
+  const r=await fetch(location.pathname,{cache:'reload'}),lm=r.headers.get('last-modified');if(!r.ok||!lm)return;await r.text();
+  if(Date.parse(lm)<=Date.parse(document.lastModified)+1000||sessionStorage.getItem('alz_upd')===lm)return;
+  if(W||$('#ov').innerHTML||[...document.querySelectorAll('#app input,#app textarea')].some(x=>x===document.activeElement||x.value))return;
+  sessionStorage.setItem('alz_upd',lm);location.reload()}catch(e){}}
+aggiorna();document.addEventListener('visibilitychange',()=>{if(!document.hidden)aggiorna()});
 }
 </script>
 </body>
