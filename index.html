@@ -743,48 +743,43 @@ function openDoms(){
 
 /* ---------- punti per allenamento ----------
    Punti di un esercizio = forza stimata della serie allenante migliore (lo stesso "Punteggio" del grafico per esercizio).
-   Punti dell'allenamento = somma degli esercizi. Ogni esercizio si confronta con l'ultima volta che è stato fatto. */
-const TCOL={Push:'#3987e5',Pull:'#d95926',Legs:'#199e70',Braccia:'#c98500'},UP='#4ade80',DOWN='#f87171';
-let totP='3m',totG='';
-const r1=n=>Math.round(n*10)/10,seg=(d,u='')=>(d>0?'+':d<0?'−':'')+fmt(Math.abs(d))+u,dcol=d=>d>0?UP:d<0?DOWN:'var(--mut)';
-function totali(){const prima={},rec={},giorno={};
+   Punti dell'allenamento = somma degli esercizi. Il confronto è con la volta precedente dello stesso allenamento. */
+let totP='3m';
+const UP='#4ade80',DOWN='#f87171',r1=n=>Math.round(n*10)/10,seg=(d,u='')=>(d>0?'+':d<0?'−':'')+fmt(Math.abs(d))+u;
+function totali(){const prec={};
   return sessList().filter(x=>!W||x.id!==W.id).sort((a,b)=>a.t-b.t).map(x=>{const g={};for(const s of S.sets)if(s.sess===x.id)(g[s.ex]=g[s.ex]||[]).push(s);
-    const es=Object.entries(g).map(([ex,ss])=>{const b=bestOf(ss);if(!b)return null;const p=r1(e1rm(b)),q=prima[ex]||null;return{ex,b,p,q,d:q?r1(p-q.p):null,rec:!!q&&p>rec[ex]+.05}}).filter(Boolean);
-    if(!es.length)return null;
-    for(const e of es){prima[e.ex]={p:e.p,b:e.b,t:x.t};rec[e.ex]=Math.max(rec[e.ex]||0,e.p)}
-    const c=es.filter(e=>e.q),base=c.reduce((a,e)=>a+e.q.p,0),ora=c.reduce((a,e)=>a+e.p,0),o={id:x.id,t:x.t,g:x.giorno||'Altro',es,p:r1(es.reduce((a,e)=>a+e.p,0)),nc:c.length,pc:base&&c.length*2>=es.length?r1((ora-base)/base*100):null,prec:giorno[x.giorno]||null};
-    giorno[x.giorno]=o;return o}).filter(Boolean)}
+    const es=Object.entries(g).map(([ex,ss])=>{const b=bestOf(ss);return b?{ex,b,p:r1(e1rm(b))}:null}).filter(Boolean);if(!es.length)return null;
+    const o={id:x.id,t:x.t,g:x.giorno||'Allenamento',es,p:r1(es.reduce((a,e)=>a+e.p,0)),prec:prec[x.giorno]||null};prec[x.giorno]=o;return o}).filter(Boolean)}
+function totTip(x){const q=x.prec,gm=t=>new Date(t).toLocaleDateString('it-IT',{day:'numeric',month:'short'}),
+  riga=(n,v,c)=>`<div style="display:flex;justify-content:space-between;gap:10px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n)}</span>${v?`<b style="color:${c};white-space:nowrap">${v}</b>`:''}</div>`,
+  bl=(t,c,l)=>l.length?`<div style="margin-top:6px"><div style="color:${c};font-weight:700">${t}</div>${l.join('')}</div>`:'';
+  let h=`<div style="display:flex;justify-content:space-between;gap:10px;font-size:14px"><b>${esc(x.g)}</b><b>${fmt(x.p)} punti</b></div>`;
+  if(!q)return h+`<div class="mut">Primo ${esc(x.g)}: il confronto parte dal prossimo</div>`;
+  const P={};for(const e of q.es)P[e.ex]=e;const c=x.es.filter(e=>P[e.ex]).map(e=>({n:varName(e.ex),d:r1((e.p-P[e.ex].p)/P[e.ex].p*100)})),su=c.filter(e=>e.d>0).sort((a,b)=>b.d-a.d),giu=c.filter(e=>e.d<0).sort((a,b)=>a.d-b.d),pari=c.filter(e=>!e.d),
+    piu=x.es.filter(e=>!P[e.ex]),meno=q.es.filter(e=>!x.es.some(k=>k.ex===e.ex)),d=r1(x.p-q.p);
+  return h+`<div class="mut">${d?seg(d)+' punti':'Uguale'} rispetto al ${esc(q.g)} del ${gm(q.t)}</div>`+bl('▲ Meglio',UP,su.map(e=>riga(e.n,seg(e.d,'%'),UP)))+bl('▼ Peggio',DOWN,giu.map(e=>riga(e.n,seg(e.d,'%'),DOWN)))+bl('= Uguale','var(--mut)',pari.map(e=>riga(e.n)))+bl('Esercizi in più','#93c5fd',piu.map(e=>riga(varName(e.ex),'+'+fmt(e.p),'#93c5fd')))+bl('Esercizi in meno','#93c5fd',meno.map(e=>riga(varName(e.ex),'−'+fmt(e.p),'#93c5fd')))}
 function drawTot(el){const T=totali();if(!T.length){el.innerHTML='';return}
-  const now=Date.now(),D=864e5,from={'1m':now-30*D,'3m':now-91*D,'1y':now-365*D,all:0}[totP],gs=[...DAYS.filter(d=>T.some(x=>x.g===d)),...new Set(T.map(x=>x.g).filter(g=>!DAYS.includes(g)))];
-  if(totG&&!gs.includes(totG))totG='';
-  const P=T.filter(x=>x.t>=from&&(!totG||x.g===totG)),u=P[P.length-1],col=g=>TCOL[g]||'#9a9ca5';
-  const W0=340,H0=210,L=36,Rr=12,Tp=14,B=28;let ch='<p class="mut">Nessun allenamento in questo periodo.</p>',X,Y;
-  if(P.length){const v=P.map(x=>x.p),mx=Math.max(...v),mn=Math.min(...v),pd=Math.max((mx-mn)*.12,(mx*.16-(mx-mn))/2),y0=Math.max(0,mn-pd),y1=mx+pd,t0=P[0].t,t1=u.t;
-    X=t=>t1===t0?(L+W0-Rr)/2:L+8+(t-t0)/(t1-t0)*(W0-L-Rr-16);Y=y=>Tp+(1-(y-y0)/(y1-y0))*(H0-Tp-B);
-    const dl=t=>{const d=new Date(t);return pad(d.getDate())+'/'+pad(d.getMonth()+1)};
-    ch=`<svg class="chart" viewBox="0 0 ${W0} ${H0}" role="img" aria-label="Punti totali per allenamento" style="cursor:pointer">${[0,.5,1].map(k=>{const y=y0+(y1-y0)*k;return`<line x1="${L}" x2="${W0-Rr}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(y)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${Math.round(y)}</text>`}).join('')}${gs.map(g=>{const q=P.filter(x=>x.g===g);return q.length>1?`<polyline points="${q.map(x=>X(x.t)+','+Y(x.p)).join(' ')}" fill="none" stroke="${col(g)}" stroke-width="2" stroke-linejoin="round"/>`:''}).join('')}${P.map(x=>`<circle data-id="${esc(x.id)}" cx="${X(x.t)}" cy="${Y(x.p)}" r="${P.length>40?3.5:5.5}" fill="${col(x.g)}" stroke="var(--card)" stroke-width="2"/>`).join('')}<text x="${L}" y="${H0-6}" font-size="11" fill="var(--mut)">${dl(t0)}</text>${t1>t0?`<text x="${W0-Rr}" y="${H0-6}" font-size="11" fill="var(--mut)" text-anchor="end">${dl(t1)}</text>`:''}</svg>`}
-  el.innerHTML=`<div class="card"><div class="row sp" style="flex-wrap:nowrap"><h3 style="margin:0">Punti per allenamento</h3><select id="tp" aria-label="Periodo" style="${SEL};width:auto;flex:none;min-height:40px;font-size:14px;padding:6px 28px 6px 10px">${PER.filter(p=>p[0]!=='cu').map(([k,l])=>`<option value="${k}" ${k===totP?'selected':''}>${l}</option>`).join('')}</select></div>
-  ${u?`<div class="row sp" style="margin:10px 0 8px;align-items:flex-end"><div><span class="lbl">Ultimo, ${esc(u.g)}</span><span class="big-n">${Math.round(u.p)}</span> <span class="mut">punti</span></div>${u.pc!=null?`<div style="text-align:right"><span class="lbl">A parità di esercizi</span><b style="color:${dcol(Math.abs(u.pc)<1?0:u.pc)}">${seg(u.pc,'%')}</b></div>`:''}</div>`:''}
-  <div class="chips" style="margin:8px 0 6px;gap:5px">${[['','Tutti'],...gs.map(g=>[g,g])].map(([k,l])=>`<button data-tg="${esc(k)}" class="${k===totG?'on':''}" aria-pressed="${k===totG}" style="font-size:13px;padding:0 8px">${k?`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${col(k)};margin-right:4px;border:1px solid rgb(255 255 255/.5)"></i>`:''}${esc(l)}</button>`).join('')}</div>
-  ${ch}<p class="mut" style="margin:6px 0 0;font-size:13px;text-align:center">Tocca un punto per vedere com’è andata</p></div>`;
+  const now=Date.now(),D=864e5,from={'1m':now-30*D,'3m':now-91*D,'1y':now-365*D,all:0}[totP],P=T.filter(x=>x.t>=from),u=P[P.length-1];
+  const W0=340,H0=220,L=36,Rr=18,Tp=24,B=30;let ch='<p class="mut">Nessun allenamento in questo periodo.</p>',X,Y;
+  if(u){const v=P.map(x=>x.p),mx=Math.max(...v),mn=Math.min(...v),pd=Math.max((mx-mn)*.15,(mx*.16-(mx-mn))/2),y0=Math.max(0,mn-pd),y1=mx+pd,t0=P[0].t,t1=u.t,dl=t=>{const d=new Date(t);return pad(d.getDate())+'/'+pad(d.getMonth()+1)};
+    X=t=>t1===t0?(L+W0-Rr)/2:L+10+(t-t0)/(t1-t0)*(W0-L-Rr-10);Y=y=>Tp+(1-(y-y0)/(y1-y0))*(H0-Tp-B);
+    ch=`<div id="totw" style="position:relative"><svg class="chart" viewBox="0 0 ${W0} ${H0}" role="img" aria-label="Punti totali per allenamento" style="cursor:pointer">${[0,.5,1].map(k=>{const y=y0+(y1-y0)*k;return`<line x1="${L}" x2="${W0-6}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(y)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${Math.round(y)}</text>`}).join('')}<polyline class="ln" points="${P.map(x=>X(x.t)+','+Y(x.p)).join(' ')}" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-linejoin="round"/>${P.map((x,i)=>`<circle class="pt" data-i="${i}" cx="${X(x.t)}" cy="${Y(x.p)}" r="${P.length>40?3:4.5}" fill="#60a5fa"/>${P.length<9?`<text x="${X(x.t)}" y="${Y(x.p)+((i&&P[i-1].p>x.p)||(P[i+1]&&P[i+1].p>x.p&&!i)?18:-10)}" text-anchor="middle" font-size="11" fill="var(--ink)">${Math.round(x.p)}</text>`:''}`).join('')}<text x="${L}" y="${H0-8}" font-size="11" fill="var(--mut)">${dl(t0)}</text>${t1>t0?`<text x="${W0-6}" y="${H0-8}" font-size="11" fill="var(--mut)" text-anchor="end">${dl(t1)}</text>`:''}<g data-sel></g></svg></div>`}
+  el.innerHTML=`<div class="card"><div class="row sp" style="flex-wrap:nowrap;margin-bottom:8px"><h3 style="margin:0">Punti per allenamento</h3><select id="tp" aria-label="Periodo" style="${SEL};width:auto;flex:none;min-height:40px;font-size:14px;padding:6px 28px 6px 10px">${PER.filter(p=>p[0]!=='cu').map(([k,l])=>`<option value="${k}" ${k===totP?'selected':''}>${l}</option>`).join('')}</select></div>${ch}</div>`;
   $('#tp').onchange=e=>{totP=e.target.value;drawTot(el)};
-  el.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{totG=b.dataset.tg;drawTot(el)});
-  const sv=el.querySelector('svg.chart');if(sv)sv.addEventListener('click',e=>{const m=sv.getScreenCTM();if(!m)return;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());let b=null,bd=1e9;for(const x of P){const d=Math.hypot(X(x.t)-q.x,Y(x.p)-q.y);if(d<bd){bd=d;b=x}}if(b&&bd<34)openTot(b.id,P.map(x=>x.id))})}
-function openTot(id,ids){const T=totali(),x=T.find(q=>q.id===id);if(!x)return;const ov=$('#ov'),i=ids.indexOf(id),su=x.es.filter(e=>e.d>0).sort((a,b)=>b.d/b.q.p-a.d/a.q.p),giu=x.es.filter(e=>e.d<0).sort((a,b)=>a.d/a.q.p-b.d/b.q.p),pari=x.es.filter(e=>e.d===0),nuovi=x.es.filter(e=>!e.q);
-  const kr=b=>(isBW(b.ex)?'corpo'+(b.peso?' + '+fmt(b.peso)+' kg':''):fmt(b.peso)+' kg')+' × '+b.rip;
-  const riga=e=>`<div class="set" style="padding:10px 0"><div class="row sp" style="flex-wrap:nowrap;align-items:flex-start"><b style="font-size:15px">${esc(varName(e.ex))}</b><b style="white-space:nowrap;color:${e.q?dcol(e.d):'var(--mut)'}">${e.q?(e.d>0?'▲ ':e.d<0?'▼ ':'')+(e.d?seg(r1(e.d/e.q.p*100),'%'):'uguale'):fmt(e.p)+' pt'}</b></div><div class="mut" style="font-size:13px;margin-top:2px">${e.q?kr(e.q.b)+' → ':''}<span style="color:var(--ink)">${kr(e.b)}</span>${e.rec?' · <b style="color:'+UP+'">record</b>':''}</div></div>`;
-  const blocco=(t,l)=>l.length?`<div class="card" style="margin:10px 0;padding:12px 16px 4px"><b>${t}</b>${l.map(riga).join('')}</div>`:'';
-  const box=(n,l,c)=>`<div style="flex:1;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 4px"><div style="font-size:24px;font-weight:700;color:${n?c:'var(--mut)'}">${n}</div><div class="mut" style="font-size:12px">${l}</div></div>`;
-  ov.innerHTML=`<div class="overlay"><div class="sheet"><div class="row sp" style="flex-wrap:nowrap"><button data-nv="-1" aria-label="Allenamento precedente" ${i<=0?'disabled style="opacity:.3"':''}>‹</button><div style="text-align:center"><div style="font-size:24px;font-weight:800;line-height:1.15">${esc(x.g)}</div><div class="mut" style="font-size:13px">${new Date(x.t).toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})}</div></div><button data-nv="1" aria-label="Allenamento successivo" ${i>=ids.length-1?'disabled style="opacity:.3"':''}>›</button></div>
-  <div style="text-align:center;margin:14px 0 4px"><span class="big-n" style="font-size:44px">${fmt(x.p)}</span> <span class="mut">punti</span></div>
-  <p class="mut" style="text-align:center;margin:0 0 12px">${x.pc!=null?`<b style="color:${dcol(Math.abs(x.pc)<1?0:x.pc)}">${x.pc?seg(x.pc,'%'):'Come prima'}</b> a parità di esercizi`:(x.nc?'Troppo pochi esercizi già fatti per un confronto totale':'Prima volta: il confronto parte dalla prossima')}${x.prec?`<br>${esc(x.g)} prima: ${fmt(x.prec.p)} punti con ${x.prec.es.length} esercizi, ora ${x.es.length}`:''}</p>
-  <div class="row" style="flex-wrap:nowrap">${box(su.length,'migliorati',UP)}${box(giu.length,'peggiorati',DOWN)}${box(pari.length,'uguali','var(--ink)')}${box(nuovi.length,'nuovi','var(--ink)')}</div>
-  ${blocco('Dove sei migliorato',su)}${blocco('Dove sei peggiorato',giu)}${blocco('Uguali',pari)}${blocco('Prima volta',nuovi)}
-  <p class="mut" style="font-size:13px">Ogni esercizio è confrontato con l’ultima volta che l’hai fatto, sulla serie allenante migliore. I punti sono la somma della forza stimata: più esercizi fai, più il totale sale. Per capire se migliori guarda la percentuale.</p>
-  <button data-tutte style="width:100%;margin-top:6px">Vedi tutte le serie</button><button data-act="x" style="width:100%;margin-top:8px">Chiudi</button></div></div>`;
-  ov.querySelector('[data-act=x]').onclick=()=>ov.innerHTML='';
-  ov.querySelector('[data-tutte]').onclick=()=>{ov.innerHTML='';openDay([{id:x.id,t:x.t,giorno:x.g}],$('#cal'),'')};
-  ov.querySelectorAll('[data-nv]').forEach(b=>b.onclick=()=>{const n=ids[i+ +b.dataset.nv];if(n)openTot(n,ids)})}
+  const w=$('#totw');if(!w)return;const sv=w.querySelector('svg'),gs=sv.querySelector('[data-sel]');let sel=-1;
+  const clear=()=>{sel=-1;gs.innerHTML='';sv.classList.remove('dim');sv.querySelectorAll('.pt.on').forEach(c=>c.classList.remove('on'));const t=w.querySelector('[data-tip]');if(t)t.remove()};
+  totClear=clear;
+  sv.addEventListener('click',e=>{const m=sv.getScreenCTM();if(!m)return;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());let bi=-1,bd=1e9;P.forEach((x,i)=>{const d=Math.abs(X(x.t)-q.x);if(d<bd){bd=d;bi=i}});
+    if(bd>22||bi===sel){clear();return}clear();sel=bi;const x=P[bi],px=X(x.t),k=w.clientWidth/W0,lab=chartDate(x.t,0),tw=lab.length*6.6+12,cx=Math.min(Math.max(px,tw/2+2),W0-tw/2-2);
+    sv.classList.add('dim');sv.querySelectorAll(`.pt[data-i="${bi}"]`).forEach(c=>c.classList.add('on'));
+    gs.innerHTML=`<line x1="${px}" x2="${px}" y1="4" y2="${H0-26}" stroke="#93c5fd" stroke-dasharray="3 3"/><rect x="${cx-tw/2}" y="${H0-24}" width="${tw}" height="18" rx="9" fill="#1d4ed8"/><text x="${cx}" y="${H0-11}" text-anchor="middle" font-size="11" fill="#fff">${lab}</text>`;gs.style.pointerEvents='none';
+    const t=document.createElement('div');t.dataset.tip='';t.style.cssText='position:absolute;z-index:5;width:236px;box-sizing:border-box;padding:10px 12px;border-radius:14px;background:#141418;border:1px solid #3b82f6;font-size:12.5px;line-height:1.45;pointer-events:none;box-shadow:0 10px 30px rgb(0 0 0/.6)';t.innerHTML=totTip(x);w.appendChild(t);
+    t.style.left=Math.min(Math.max(px*k-118,0),w.clientWidth-236)+'px';const r=w.getBoundingClientRect(),h=t.offsetHeight;
+    if(r.bottom+h+4>innerHeight-100&&r.top-h>8)t.style.bottom='calc(100% + 4px)';else t.style.top='calc(100% + 2px)'})}
+/* un tocco fuori dal grafico chiude il riquadro (lo scorrimento no) */
+let totClear=null,totXY=null;
+addEventListener('pointerdown',e=>{totXY=[e.clientX,e.clientY]});
+addEventListener('pointerup',e=>{if(totClear&&totXY&&Math.hypot(e.clientX-totXY[0],e.clientY-totXY[1])<10&&!(e.target.closest&&e.target.closest('#totw svg')))totClear()});
 
 let progEx=null,progM='kr',progP='3m',progFrom='',progTo='';
 const MET={kr:['Kg e ripetizioni','kg'],score:['Punteggio','pt'],kg:['Kg','kg'],rip:['Ripetizioni','rip'],vol:['Volume','kg']};
